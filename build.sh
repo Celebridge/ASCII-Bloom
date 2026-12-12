@@ -1,0 +1,37 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+mkdir -p build
+compile() {
+    xcrun clang++ -O3 -std=c++17 -fobjc-arc -Wall -Wextra -mmacosx-version-min=13.0 \
+        -framework Cocoa -framework Metal -framework MetalKit -framework CoreGraphics \
+        -framework ImageIO -framework CoreText -framework QuartzCore \
+        Source/Scene.cpp Source/Orbit.cpp Source/Renderer.mm "$@"
+}
+if [[ "${1:-}" = preview ]]; then
+    compile Source/Preview.mm -o build/preview
+    exit 0
+fi
+mkdir -p build/Bloom.iconset
+xcrun clang++ -std=c++17 -fobjc-arc -O2 -framework Cocoa -framework CoreGraphics Source/Icon.mm -o build/icon
+build/icon
+/usr/bin/iconutil -c icns build/Bloom.iconset -o build/Bloom.icns
+app="${BLOOM_OUTPUT:-ASCII Bloom.app}/Contents"
+mkdir -p "$app/MacOS" "$app/Resources"
+compile Source/App.mm Source/Controls.mm -framework ServiceManagement -o "$app/MacOS/ASCIIBloom"
+cp Source/Info.plist "$app/"
+cp Source/Ink.metal "$app/Resources/"
+cp build/Bloom.icns "$app/Resources/"
+cp build/OrbitTemplate.png build/OrbitTemplate@2x.png "$app/Resources/"
+cp LICENSE THIRD_PARTY_NOTICES.md "$app/Resources/"
+if [[ "${BLOOM_NATIVE:-1}" == 1 ]]; then
+    mkdir -p build/native
+    compile Source/Preview.mm -o build/preview
+    build/preview build/native/Orbit.png 576 324 1 2
+    Native/compile.sh "$app/Extensions/BloomOrbit.appex"
+elif [[ -e "$app/Extensions/BloomOrbit.appex" ]]; then
+    echo "Use a fresh BLOOM_OUTPUT for a desktop-only build." >&2
+    exit 1
+fi
+/usr/bin/codesign --force --sign "${BLOOM_SIGN:--}" "${app%/Contents}"
+/usr/bin/codesign --verify --deep --strict "${app%/Contents}"

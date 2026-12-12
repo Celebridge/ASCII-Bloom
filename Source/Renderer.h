@@ -1,0 +1,10 @@
+#import <MetalKit/MetalKit.h>
+#include "Mode.h"
+
+@interface Renderer : NSObject
+- (instancetype)initWithDevice:(id<MTLDevice>)device shader:(NSString *)path;
+- (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
+            time:(float)time mode:(Mode)mode brightness:(float)brightness;
+@property(nonatomic,assign) Atmosphere atmosphere;
+@property(nonatomic, readonly) NSUInteger draws;
+@end

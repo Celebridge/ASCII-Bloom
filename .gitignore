@@ -1,0 +1,27 @@
+.DS_Store
+build/
+Release/
+*.app/
+*.appex/
+*.dSYM/
+*.dmg
+*.zip
+*.log
+*.ips
+*.xcuserstate
+xcuserdata/
+# Local studies, drafts and working renders stay off the public branch.
+Design/*
+!Design/Orbit-Pixels-03/
+Design/Orbit-Pixels-03/*
+!Design/Orbit-Pixels-03/orbit.js
+!Design/Orbit-Pixels-03/bake-icon.cjs
+Preview/*
+!Preview/Icon.png
+!Preview/Icon-sizes.png
+!Preview/Orbit.gif
+!Preview/Wings.png
+!Preview/Rain.png
+!Preview/Orbit-detail.png
+!Preview/Orbit-5K.png
+!Preview/Controls.png

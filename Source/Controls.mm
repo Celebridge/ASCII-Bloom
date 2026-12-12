@@ -1,0 +1,128 @@
+#import "Controls.h"
+#import <ServiceManagement/ServiceManagement.h>
+#import <QuartzCore/QuartzCore.h>
+
+static NSTextField *textField(NSView *parent, NSString *s, NSRect frame, CGFloat size, BOOL secondary=NO) {
+    NSTextField *label=[NSTextField labelWithString:s];
+    label.frame=frame;
+    label.font=[NSFont systemFontOfSize:size weight:secondary?NSFontWeightRegular:NSFontWeightMedium];
+    label.textColor=secondary ? NSColor.secondaryLabelColor : NSColor.labelColor;
+    [parent addSubview:label];
+    return label;
+}
+static void divider(NSView *parent, CGFloat y) {
+    NSBox *rule=[[NSBox alloc] initWithFrame:NSMakeRect(24,y,656,1)];
+    rule.boxType=NSBoxSeparator; [parent addSubview:rule];
+}
+static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id target, SEL action){
+    NSButton *button=[NSButton buttonWithTitle:title target:target action:action];
+    button.frame=frame; button.bezelStyle=NSBezelStyleRounded;
+    button.font=[NSFont systemFontOfSize:13];
+    [parent addSubview:button]; return button;
+}
+@implementation BloomControls {
+    CAMetalLayer *_surface;
+    Renderer *_renderer;
+    NSSegmentedControl *_scene,*_speed,*_light;
+    NSTextField *_description,*_loginHint;
+    NSButton *_pause;
+    NSSwitch *_login;
+    Mode _mode;
+    float _intensity;
+}
+- (instancetype)init {
+    if(!(self=[super initWithContentRect:NSMakeRect(0,0,704,516)
+        styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable
+        backing:NSBackingStoreBuffered defer:NO])) return nil;
+    self.title=@"ASCII Bloom"; self.releasedWhenClosed=NO; self.restorable=NO;
+    self.appearance=[NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
+    self.backgroundColor=[NSColor colorWithSRGBRed:.105 green:.105 blue:.103 alpha:1];
+    self.titlebarAppearsTransparent=YES;
+    NSView *body=self.contentView;
+    NSView *stage=[[NSView alloc] initWithFrame:NSMakeRect(0,254,704,262)];
+    stage.wantsLayer=YES; [body addSubview:stage];
+    id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+    _surface=[CAMetalLayer layer]; _surface.device=device;
+    _surface.pixelFormat=MTLPixelFormatBGRA8Unorm; _surface.opaque=YES;
+    _surface.frame=stage.bounds; _surface.contentsScale=2;
+    _surface.drawableSize=CGSizeMake(1408,524);
+    [stage.layer addSublayer:_surface];
+    stage.accessibilityLabel=BloomText(@"墙纸实时预览",@"Live wallpaper preview");
+    _renderer=[[Renderer alloc] initWithDevice:device shader:[NSBundle.mainBundle pathForResource:@"Ink" ofType:@"metal"]];
+    if(!_renderer) return nil;
+
+    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Code rain")]
+                 rect:NSMakeRect(21,205,336,30) name:BloomText(@"动画场景",@"Scene")];
+    _pause=actionButton(body,@"",NSMakeRect(570,203,113,34),self,@selector(toggle:));
+    _description=textField(body,@"",NSMakeRect(25,177,655,20),13,YES);
+    divider(body,164);
+    textField(body,BloomText(@"播放速度",@"Speed"),NSMakeRect(25,126,110,20),13);
+    textField(body,BloomText(@"画面亮度",@"Brightness"),NSMakeRect(365,126,105,20),13);
+    _speed=[self segments:@[@"0.5×",@"1×",@"1.5×"] rect:NSMakeRect(104,122,219,29) name:BloomText(@"播放速度",@"Speed")];
+    _light=[self segments:@[BloomText(@"柔和",@"Soft"),BloomText(@"标准",@"Normal"),BloomText(@"明亮",@"Bright")]
+                 rect:NSMakeRect(456,122,227,29) name:BloomText(@"画面亮度",@"Brightness")];
+    divider(body,100);
+    NSString *loginTitle=BloomText(@"登录时启动",@"Open at login");
+    textField(body,loginTitle,NSMakeRect(25,60,146,21),14);
+    _login=[[NSSwitch alloc] initWithFrame:NSMakeRect(164,59,40,24)];
+    _login.target=self; _login.action=@selector(setLogin:); _login.accessibilityLabel=loginTitle;
+    [body addSubview:_login];
+    _loginHint=textField(body,@"",NSMakeRect(25,28,452,22),12,YES);
+    actionButton(body,BloomText(@"系统墙纸设置…",@"Wallpaper settings…"),NSMakeRect(486,37,198,36),self,@selector(openSettings:));
+    [self updateLogin];
+    [self center];
+    return self;
+}
+- (NSSegmentedControl *)segments:(NSArray *)titles rect:(NSRect)frame name:(NSString *)name {
+    NSSegmentedControl *control=[NSSegmentedControl segmentedControlWithLabels:titles trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(select:)];
+    control.frame=frame; control.segmentDistribution=NSSegmentDistributionFillEqually;
+    control.accessibilityLabel=name;
+    [self.contentView addSubview:control]; return control;
+}
+- (void)select:(NSSegmentedControl *)control {
+    NSInteger index=control.selectedSegment;
+    if(index<0 || index>2) return;
+    const NSInteger order[]={12,10,11};
+    if(self.choose) self.choose(control==_scene?order[index]:(control==_speed?20:30)+index);
+}
+- (void)toggle:(id)sender { if(self.playPause) self.playPause(); }
+- (void)openSettings:(id)sender { if(self.settings) self.settings(); }
+- (void)updateLogin {
+    SMAppServiceStatus state=SMAppService.mainAppService.status;
+    _login.state=(state==SMAppServiceStatusEnabled)?NSControlStateValueOn:NSControlStateValueOff;
+    _loginHint.stringValue=state==SMAppServiceStatusRequiresApproval ?
+        BloomText(@"需要在系统设置中允许。点开关查看登录项。",@"Approval needed. Click the switch to review Login Items.") :
+        BloomText(@"登录后在后台运行。关闭窗口不会停止动画。",@"Runs in the background. Closing this window keeps playback going.");
+}
+- (void)setLogin:(NSSwitch *)sender {
+    SMAppService *service=SMAppService.mainAppService;
+    if(service.status==SMAppServiceStatusRequiresApproval) {
+        [SMAppService openSystemSettingsLoginItems]; [self updateLogin]; return;
+    }
+    NSError *error=nil;
+    BOOL enable=sender.state==NSControlStateValueOn;
+    BOOL ok=enable?[service registerAndReturnError:&error]:[service unregisterAndReturnError:&error];
+    [self updateLogin];
+    if(service.status==SMAppServiceStatusRequiresApproval) [SMAppService openSystemSettingsLoginItems];
+    else if(!ok && error) [[NSAlert alertWithError:error] beginSheetModalForWindow:self completionHandler:nil];
+}
+- (void)updateMode:(Mode)mode speed:(NSInteger)speed light:(NSInteger)light paused:(BOOL)paused native:(BOOL)native {
+    _mode=mode;
+    _scene.selectedSegment=mode==Mode::BlackHole?0:(mode==Mode::Butterfly?1:2);
+    _speed.selectedSegment=speed; _light.selectedSegment=light;
+    _intensity=light==0?.55f:(light==1?1.f:1.32f);
+    _pause.title=paused?BloomText(@"继续",@"Play"):BloomText(@"暂停",@"Pause");
+    _pause.image=[NSImage imageWithSystemSymbolName:paused?@"play.fill":@"pause.fill" accessibilityDescription:nil];
+    _pause.imagePosition=NSImageLeft;
+    if(mode==Mode::BlackHole)
+        _description.stringValue=native ? BloomText(@"系统墙纸已启用。锁屏时会自动调整光带亮度。",@"System wallpaper enabled. The light shifts as your Mac locks.") :
+            BloomText(@"当前只在桌面播放。在系统墙纸和屏幕保护程序中选择 ASCII Bloom，即可接入锁屏。",@"Desktop only. Select ASCII Bloom in Wallpaper and Screen Saver to use it on the Lock Screen.");
+    else
+        _description.stringValue=BloomText(@"此场景仅在桌面播放。锁屏沿用系统选中的墙纸。",@"Desktop only. Your Lock Screen keeps the wallpaper selected in System Settings.");
+}
+- (void)renderTime:(float)instant {
+    if(!self.isVisible || !(self.occlusionState & NSWindowOcclusionStateVisible))return;
+    id<CAMetalDrawable> d=[_surface nextDrawable];
+    if(d)[_renderer renderTo:d.texture drawable:d time:instant mode:_mode brightness:_intensity];
+}
+@end

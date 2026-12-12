@@ -1,0 +1,59 @@
+#import "Renderer.h"
+#include "Playback.hpp"
+#import <ImageIO/ImageIO.h>
+
+// Standalone, deterministic offscreen renderer for inspecting the same Metal
+// pipeline as the wallpaper, without creating a window or reading the screen.
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(0|1|2) [x y cropWidth cropHeight]\n"); return 2; }
+        NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
+        int w=atoi(argv[2]),h=atoi(argv[3]);
+        float time=atof(argv[4]); Mode mode=Mode(atoi(argv[5]));
+        int x=0,y=0,cw=w,ch=h;
+        if(argc==10) { x=atoi(argv[6]);y=atoi(argv[7]);cw=atoi(argv[8]);ch=atoi(argv[9]); }
+        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<0 || int(mode)>2) return 2;
+        id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+        Renderer *r=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
+        if(!r||w<1||h<1) return 3;
+        MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
+                                                                                 width:w height:h mipmapped:NO];
+        d.usage=MTLTextureUsageRenderTarget; d.storageMode=MTLStorageModeShared;
+        id<MTLTexture> target=[device newTextureWithDescriptor:d];
+        CGColorSpaceRef rgb=CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef ctx=CGBitmapContextCreate(NULL,cw,ch,8,cw*4,rgb,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
+        CGColorSpaceRelease(rgb);
+        if (!ctx) return 4;
+        BOOL gif=[url.pathExtension.lowercaseString isEqual:@"gif"];
+        int count=gif?(mode==Mode::BlackHole?orbitSeconds*10:82):1;
+        CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)url,gif?CFSTR("com.compuserve.gif"):CFSTR("public.png"),count,NULL);
+        if(!dest) return 5;
+        NSDictionary *props=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFLoopCount:@0}};
+        if(gif) CGImageDestinationSetProperties(dest,(__bridge CFDictionaryRef)props);
+        NSDictionary *frame=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFDelayTime:@0.10}};
+        // Optional deterministic transition rehearsal. This never requests
+        // a real lock, records the desktop or imitates system controls.
+        bool stages=getenv("BLOOM_STAGES")!=nullptr;
+        Playback clock;
+        for(int i=0;i<count;i++) @autoreleasepool {
+            float seconds=time+i*.1f;
+            if(stages) {
+                if(i==20) clock.present(Stage::Idle,seconds);
+                if(i==65) clock.present(Stage::Locked,seconds);
+                if(i==88) clock.wake(seconds);
+                if(i==118) clock.present(Stage::Desktop,seconds);
+                auto frame=clock.frame(seconds);
+                seconds=frame.seconds;
+                r.atmosphere=frame.look;
+            }
+            if(![r renderTo:target drawable:nil time:seconds mode:mode brightness:1]) return 6;
+            [target getBytes:CGBitmapContextGetData(ctx) bytesPerRow:cw*4 fromRegion:MTLRegionMake2D(x,y,cw,ch) mipmapLevel:0];
+            CGImageRef image=CGBitmapContextCreateImage(ctx);
+            CGImageDestinationAddImage(dest,image,gif?(__bridge CFDictionaryRef)frame:NULL);
+            CGImageRelease(image);
+        }
+        BOOL ok=CGImageDestinationFinalize(dest);
+        CFRelease(dest); CGContextRelease(ctx);
+        return ok?0:7;
+    }
+}

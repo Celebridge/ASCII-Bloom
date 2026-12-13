@@ -30,6 +30,7 @@
     NSMutableArray<DesktopWindow *> *_windows;
     NSTimer *_timer,*_poll;
     Playback _clock;
+    ninth::Passage _visitor;
     NSMenuItem *_integration, *_exit;
     BOOL _native, _storeInitialized;
     Mode _providerScene;
@@ -62,6 +63,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         _mode=Mode::BlackHole;
     _clock.rate(CACurrentMediaTime(),speeds[_speed]);
     [self makeMenu];
+    if(!_testing)for(NSString *name in @[@"com.apple.screenIsLocked",@"com.apple.screenIsUnlocked"])
+        [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(changeSession:) name:name object:nil];
     if(!_testing) [self makeApplicationMenu];
     if(!_testing &&
        [NSFileManager.defaultManager fileExistsAtPath:[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Extensions/BloomOrbit.appex"]]) {
@@ -293,6 +296,10 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     }
     [self refresh];
 }
+- (void)changeSession:(NSNotification *)note {
+    BOOL away=[note.name isEqual:@"com.apple.screenIsLocked"];
+    _visitor.present(away?Stage::Locked:Stage::Desktop,CACurrentMediaTime());
+}
 - (void)onEvent:(NSNotification *)note {
     if([note.name isEqualToString:NSApplicationDidChangeScreenParametersNotification]) [self rebuild];
     else if([note.name isEqualToString:NSWorkspaceScreensDidSleepNotification]) [self sleepDisplay];
@@ -350,6 +357,10 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         if(!force && !(window.occlusionState & NSWindowOcclusionStateVisible)) continue;
         Canvas *view=(Canvas *)window.contentView;
         id<CAMetalDrawable> drawable=[(CAMetalLayer *)view.layer nextDrawable];
+        if(_mode==Mode::Starry){
+            auto event=_visitor.frame(CACurrentMediaTime());
+            event.skyRate=speeds[_speed]; view.renderer.visitor=event;
+        }
         view.renderer.wavePercent=_wavePercent;
         if(drawable) [view.renderer renderTo:drawable.texture drawable:drawable time:instant
                                        mode:_mode brightness:lights[_brightness]];

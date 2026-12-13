@@ -88,6 +88,17 @@ static BOOL asleep,locked,paused;
 static float light=1;
 static int wavePercent=defaultWavePercent;
 static Playback transport;
+// Only the system surface drives the flight. Remote snapshots and a fresh
+// layer after lock/unlock share the same timeline. Picker previews are inert.
+static ninth::Passage visitor;
+static double renderSpeed=1;
+static double lastNotice=-100;
+static bool notified=false;
+static void notifyFlight(bool lock,double now){
+    if(visitor.locked()==lock)return;
+    visitor.present(lock?Stage::Locked:Stage::Desktop,now);
+    os_log(journal,"Starry transition lock=%d",lock);
+}
 static NSTimer *ticker;
 static BOOL observations;
 static const double interval=1./24;
@@ -163,6 +174,10 @@ static const double interval=1./24;
     }
     double now=CACurrentMediaTime();
     _mood.present(stage,now);
+    if(!_preview && !_suspended && _scene->mode==Mode::Starry && now-lastNotice>1.0 && info[@"presentationMode"]){
+        if([_mode isEqual:@"locked"])notifyFlight(true,now);
+        else if([_mode isEqual:@"default"] && !(notified&&locked))notifyFlight(false,now);
+    }
     if(_mood.activity(_suspended,!_preview && (stage==Stage::Locked || locked),now))
         os_log(journal,"resuming on lock screen, wake envelope armed");
 }
@@ -174,6 +189,13 @@ static const double interval=1./24;
     double now=CACurrentMediaTime();
     _renderer.wavePercent=wavePercent;
     auto frame=transport.frame(now,_scene->period);
+    if(_scene->mode==Mode::Starry){
+        auto event=_preview?ninth::Phase{}:visitor.frame(now);
+        event.skyRate=renderSpeed;
+        _renderer.visitor=event;
+        if(_renderer.draws==0 || _renderer.draws==48)
+            os_log(journal,"Starry preview=%d trip=%.3f returning=%d",_preview,event.trip,event.returning);
+    }
     frame.look=_mood.frame(now).look;
     return frame;
 }
@@ -242,6 +264,9 @@ static void beginObserving() {
     for(NSString *event in @[@"com.apple.screenIsLocked",@"com.apple.screenIsUnlocked"]) {
         [dc addObserverForName:event object:nil queue:main usingBlock:^(NSNotification *n){
             locked=[n.name isEqual:@"com.apple.screenIsLocked"];
+            lastNotice=CACurrentMediaTime();
+            notified=true;
+            notifyFlight(locked,lastNotice);
             for(OrbitSurface *s in slots.allValues) [s apply:@{}];
             os_log(journal,"lock notification=%d",locked);
         }];
@@ -258,7 +283,7 @@ static void beginObserving() {
             wavePercent=strength;
             [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
         }
-        light=lum; paused=rate==0;
+        light=lum; renderSpeed=rate; paused=rate==0;
         os_log(journal,"playback rate=%.2f, wave=%d, paused=%d",rate,wavePercent,paused);
         if(paused && fabs(base-waveKeySecond)<.001) os_log(journal,"reference shutter at 10 seconds");
         for(OrbitSurface *s in slots.allValues) if(!s.suspended) [s draw];
@@ -429,7 +454,15 @@ int BloomProbe(id catalog) {
     [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
     if(![s snapshot])return 7;
     [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
-    if(![s snapshot])return 9;
+    if(![s snapshot] || !s.renderer.visitor.returning)return 9;
+    auto now=CACurrentMediaTime();
+    auto dark=visitor.frame(now+ninth::inbound+1);
+    if(dark.trip!=0 || ninth::pose(dark).light!=0)return 10;
+    visitor.present(Stage::Desktop,now+ninth::inbound+1);
+    auto flight=visitor.frame(now+ninth::inbound+9);
+    auto roost=visitor.frame(now+ninth::inbound+40);
+    if(flight.returning || flight.trip<=0 || flight.trip>=1 || roost.trip!=1 || ninth::pose(roost).light!=1)return 11;
+    NSLog(@"Lock, window extinction, unlock and cypress landing verified on provider clock");
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
     NSLog(@"Three picker entries and Orbit / Kanagawa / Starry / Orbit snapshot sequence OK");

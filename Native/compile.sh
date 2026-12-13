@@ -22,7 +22,7 @@ PY
     args+=(-Xcc -ivfsoverlay -Xcc "$PWD/build/native/overlay.json" -vfsoverlay "$PWD/build/native/overlay.json")
 fi
 objects=()
-for i in Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Renderer.mm Native/Bridge.mm; do
+for i in Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Ninth.cpp Source/Renderer.mm Native/Bridge.mm; do
     name="build/native/$(basename "$i").o"
     xcrun clang++ -ISource -INative -std=c++17 -Wall -Wextra -fobjc-arc -O3 -mmacosx-version-min=15.0 -c "$i" -o "$name"
     objects+=("$name")

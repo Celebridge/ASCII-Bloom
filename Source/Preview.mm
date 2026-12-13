@@ -26,7 +26,10 @@ int main(int argc, char **argv) {
         CGColorSpaceRelease(rgb);
         if (!ctx) return 4;
         BOOL gif=[url.pathExtension.lowercaseString isEqual:@"gif"];
+        bool stages=getenv("BLOOM_STAGES")!=nullptr;
+        bool tour=stages && mode==Mode::Starry;
         int count=gif?(isPainting(mode)?162:(mode==Mode::BlackHole?orbitSeconds*10:82)):1;
+        if(gif && tour)count=int(ninth::duration*10);
         CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)url,gif?CFSTR("com.compuserve.gif"):CFSTR("public.png"),count,NULL);
         if(!dest) return 5;
         NSDictionary *props=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFLoopCount:@0}};
@@ -34,11 +37,14 @@ int main(int argc, char **argv) {
         NSDictionary *frame=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFDelayTime:@0.10}};
         // Optional deterministic transition rehearsal. This never requests
         // a real lock, records the desktop or imitates system controls.
-        bool stages=getenv("BLOOM_STAGES")!=nullptr;
         Playback clock;
         for(int i=0;i<count;i++) @autoreleasepool {
             float seconds=time+i*.1f;
-            if(stages) {
+            if(tour){
+                auto event=ninth::sample(fmod(double(seconds),ninth::duration));
+                r.visitor=event;
+                seconds=event.sky;
+            }else if(stages) {
                 if(i==20) clock.present(Stage::Idle,seconds);
                 if(i==65) clock.present(Stage::Locked,seconds);
                 if(i==88) clock.wake(seconds);
@@ -51,7 +57,7 @@ int main(int argc, char **argv) {
             [target getBytes:CGBitmapContextGetData(ctx) bytesPerRow:cw*4 fromRegion:MTLRegionMake2D(x,y,cw,ch) mipmapLevel:0];
             CGImageRef image=CGBitmapContextCreateImage(ctx);
             NSDictionary *timing=frame;
-            if(gif && isPainting(mode) && i==count-1)
+            if(gif && !tour && isPainting(mode) && i==count-1)
                 timing=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFDelayTime:@0.08}};
             CGImageDestinationAddImage(dest,image,gif?(__bridge CFDictionaryRef)timing:NULL);
             CGImageRelease(image);

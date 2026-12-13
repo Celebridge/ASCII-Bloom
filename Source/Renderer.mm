@@ -38,6 +38,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 
 @implementation Renderer {
     Scene _scene;
+    ninth::Layer _lamp;
     id<MTLCommandQueue> _queue;
     id<MTLDevice> _device;
     id<MTLTexture> _atlas;
@@ -48,7 +49,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 }
 - (instancetype)initWithDevice:(id<MTLDevice>)device shader:(NSString *)path {
     if (!(self=[super init])) return nil;
-    _device=device; _wavePercent=defaultWavePercent;
+    _device=device; _wavePercent=defaultWavePercent; _visitor=ninth::Phase{};
     NSString *scan=[[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"DP130155.jpg"];
     if([path isEqual:@"Source/Ink.metal"])scan=@"Assets/Kanagawa/DP130155.jpg";
     _scene.setWaveSource(scan.fileSystemRepresentation);
@@ -88,7 +89,10 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     Settings settings={1080.f*target.width/target.height,float(mode),brightness,0.f};
     if(mode==Mode::Kanagawa) _scene.setWavePercent(int(_wavePercent));
-    auto &letters=_scene.draw(settings.width,time,mode,_atmosphere);
+    const auto &unlit=_scene.draw(settings.width,time,mode,_atmosphere);
+    auto current=_visitor;
+    current.sky=time;
+    const auto &letters=mode==Mode::Starry?_lamp.draw(unlit,current):unlit;
     if(letters.empty()){ dispatch_semaphore_signal(_freeFrames); return NO; }
     size_t bytes=letters.size()*sizeof(Glyph);
     NSUInteger index=_draws%3;

@@ -24,13 +24,19 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The download is for **Apple silicon**. We tested all three native scenes on the desktop with **macOS 27.2.1** and one 5K display. We also tested locking, unlocking and waking the display with Orbit. Both paintings passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+The download is for **Apple silicon**. We tested all three native scenes on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. Both paintings passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
 3. To use Orbit, The Great Wave or The Starry Night on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
+
+## The ninth light
+
+On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. Lock your Mac and watch the village for a few seconds. When you unlock it, follow the butterfly. She makes one wide spiral across the sky and settles on the cypress. There’s a smaller secret if you look closely.
+
+The flight uses the 575 × 202 grid. Other grid sizes keep the original animated painting.
 
 ## Five scenes
 

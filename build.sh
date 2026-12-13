@@ -6,7 +6,7 @@ compile() {
     xcrun clang++ -O3 -std=c++17 -fobjc-arc -Wall -Wextra -mmacosx-version-min=13.0 \
         -framework Cocoa -framework Metal -framework MetalKit -framework CoreGraphics \
         -framework ImageIO -framework CoreText -framework QuartzCore \
-        Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Renderer.mm "$@"
+        Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Ninth.cpp Source/Renderer.mm "$@"
 }
 if [[ "${1:-}" = movie ]]; then
     compile Source/Movie.mm -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework IOSurface -o build/movie

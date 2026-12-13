@@ -40,7 +40,7 @@ vertex Pixel glyphVertex(uint vert [[vertex_id]],uint instance [[instance_id]],
     float2 local = uv-.5;
     float2 size=s.mode>2.5?float2(.625,1.):float2(1.6);
     float2 p = a.position.xy+local*a.position.z*size;
-    if(s.mode>2.5) uv=.5+local*size/1.78;
+    if(s.mode>2.5) uv=.5+local*size/((s.mode>3.5 && a.position.z<4.f)?1.52f:1.78f);
     float2 clip = p/float2(s.width,1080)*float2(2,-2)+float2(-1,1);
     float2 atlas = (float2(idx%16,idx/16)+uv)/float2(16,6);
     return {float4(clip,0,1),atlas,local,float4(a.ink.rgb*s.brightness,a.ink.a)};

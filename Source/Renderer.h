@@ -6,5 +6,6 @@
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness;
 @property(nonatomic,assign) Atmosphere atmosphere;
+@property(nonatomic,assign) NSInteger wavePercent;
 @property(nonatomic, readonly) NSUInteger draws;
 @end

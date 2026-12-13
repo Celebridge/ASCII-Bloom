@@ -47,14 +47,19 @@ public:
         if(resumed) wake(now);
         return resumed;
     }
-    FrameSample frame(double now,int period=orbitSeconds) const {
+    FrameSample frame(double now,double period=orbitSeconds) const {
         const double epoch=speed==0?anchor:now;
         float instant=float(position(now));
         if(period>0) {
             double phase=fmod(position(now),double(period));
-            int ticks=period*orbitTicksPerSecond;
-            int tick=(int(round(phase*orbitTicksPerSecond))+ticks)%ticks;
-            instant=float(tick)/orbitTicksPerSecond;
+            if(phase<0) phase+=period;
+            if(period==orbitSeconds) {
+                int tick=int(round(phase*orbitTicksPerSecond))%orbitTicks;
+                instant=float(tick)/orbitTicksPerSecond;
+            } else {
+                // Do not round a non-integral cycle to the nearest frame.
+                instant=float(phase);
+            }
         }
         double p=std::clamp((epoch-wakeAt)/2.5,0.,1.);
         float glow=float(16*p*p*(1-p)*(1-p));

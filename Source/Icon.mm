@@ -51,7 +51,7 @@ constexpr const char small[26][27] = {
     "..........................",
     "..........................",
 };
-// Top-left origin. The app artwork and menu masks share the same topology.
+// Top-left origin for the pixel masters used by the Dock and Launchpad.
 constexpr int colors[]={0x151514,0x30302f,0x4b4a48,0x71706d,0x9c9a94,0xc3c0b7,0xe1dfd6,0xfffdf5};
 static NSColor *rgb(int c) {
     return [NSColor colorWithSRGBRed:(c>>16)/255. green:((c>>8)&255)/255. blue:(c&255)/255. alpha:1];
@@ -79,12 +79,12 @@ static void plate(int size) {
     [NSGraphicsContext restoreGraphicsState];
 }
 template<size_t N>
-static void pixels(const char (&rows)[N][N+1],int size,int step,bool mask) {
+static void pixels(const char (&rows)[N][N+1],int size,int step) {
     const int edge=(size-int(N)*step)/2;
     CGContextRef ctx=NSGraphicsContext.currentContext.CGContext;
     CGContextSetShouldAntialias(ctx,false);
     for(int level=1;level<=7;++level){
-        NSColor *ink=mask ? [NSColor.blackColor colorWithAlphaComponent:std::clamp((level-1)*.2,0.,1.)] : rgb(colors[level]);
+        NSColor *ink=rgb(colors[level]);
         [ink setFill];
         for(int j=0;j<int(N);++j) {
             if(strlen(rows[j])!=N) { fprintf(stderr,"Invalid pixel row %d\n",j); exit(2); }
@@ -97,22 +97,58 @@ static void pixels(const char (&rows)[N][N+1],int size,int step,bool mask) {
         }
     }
 }
-static BOOL writeIcon(NSString *path,int size,bool mask){
+// A separate 20 x 18 pt monochrome master. The small app icon includes
+// space for a rounded plate. That inset made its mark too small in the bar.
+static BOOL writeTemplate(NSString *path,int scale) {
+    NSBitmapImageRep *rep=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+        pixelsWide:20*scale pixelsHigh:18*scale bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
+        isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
+    if(!rep)return NO;
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:rep];
+    auto ctx=NSGraphicsContext.currentContext.CGContext;
+    CGContextScaleCTM(ctx,scale,scale);
+    CGContextClearRect(ctx,CGRectMake(0,0,20,18));
+    CGContextTranslateCTM(ctx,10,8.6);
+    CGContextRotateCTM(ctx,19*M_PI/180.);
+    CGContextSetGrayStrokeColor(ctx,0,1);
+    CGContextSetLineCap(ctx,kCGLineCapRound);
+    CGContextSetLineJoin(ctx,kCGLineJoinRound);
+    // The bowed far side, the rim of the shadow and the near-side disc.
+    CGContextSetLineWidth(ctx,1.65);
+    CGContextMoveToPoint(ctx,-7.45,-1.05);
+    CGContextAddCurveToPoint(ctx,-7,3.15,-3.86,6.18,-.04,6.18);
+    CGContextAddCurveToPoint(ctx,3.92,6.18,6.76,3.36,7.22,.04);
+    CGContextStrokePath(ctx);
+    CGContextSetLineWidth(ctx,scale==1?1.24:1.14);
+    CGContextStrokeEllipseInRect(ctx,CGRectMake(-4.23,-5.83,8.46,9.64));
+    CGContextSetLineWidth(ctx,1.26);
+    CGContextMoveToPoint(ctx,6.68,1.94);
+    CGContextAddCurveToPoint(ctx,12.44,.36,8.45,-1.65,3.46,-2.17);
+    CGContextStrokePath(ctx);
+    CGContextSetLineWidth(ctx,1.95);
+    CGContextMoveToPoint(ctx,-6.52,1.55);
+    CGContextAddCurveToPoint(ctx,-14.13,-2.24,-3.7,-3.47,4.1,-2.1);
+    CGContextStrokePath(ctx);
+    [NSGraphicsContext restoreGraphicsState];
+    return [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:path atomically:YES];
+}
+static BOOL writeIcon(NSString *path,int size){
     NSBitmapImageRep *image=[[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
         pixelsWide:size pixelsHigh:size bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES
         isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:0 bitsPerPixel:0];
     [NSGraphicsContext saveGraphicsState];
     NSGraphicsContext.currentContext=[NSGraphicsContext graphicsContextWithBitmapImageRep:image];
     CGContextClearRect(NSGraphicsContext.currentContext.CGContext,CGRectMake(0,0,size,size));
-    if(!mask) plate(size);
+    plate(size);
     switch(size) {
-        case 16: pixels(micro,16,1,mask); break;
-        case 32: pixels(small,32,1,mask); break;
-        case 64: pixels(frame48,64,1,mask); break;
-        case 128: pixels(frame48,128,2,mask); break;
-        case 256: pixels(frame64,256,3,mask); break;
-        case 512: pixels(frame80,512,5,mask); break;
-        case 1024: pixels(frame80,1024,10,mask); break;
+        case 16: pixels(micro,16,1); break;
+        case 32: pixels(small,32,1); break;
+        case 64: pixels(frame48,64,1); break;
+        case 128: pixels(frame48,128,2); break;
+        case 256: pixels(frame64,256,3); break;
+        case 512: pixels(frame80,512,5); break;
+        case 1024: pixels(frame80,1024,10); break;
         default: return NO;
     }
     [NSGraphicsContext restoreGraphicsState];
@@ -124,9 +160,9 @@ int main() {
     @autoreleasepool {
         for(int base : {16,32,128,256,512}) for(int scale : {1,2}) {
             NSString *name=[NSString stringWithFormat:@"build/Bloom.iconset/icon_%dx%d%@.png",base,base,scale==2?@"@2x":@""];
-            if(!BloomIcon::writeIcon(name,base*scale,false)) return 1;
+            if(!BloomIcon::writeIcon(name,base*scale)) return 1;
         }
-        if(!BloomIcon::writeIcon(@"build/OrbitTemplate.png",16,true) ||
-           !BloomIcon::writeIcon(@"build/OrbitTemplate@2x.png",32,true)) return 1;
+        if(!BloomIcon::writeTemplate(@"build/OrbitTemplate.png",1) ||
+           !BloomIcon::writeTemplate(@"build/OrbitTemplate@2x.png",2)) return 1;
     }
 }

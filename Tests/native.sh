@@ -7,5 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 ./build.sh preview
 mkdir -p build/native
 build/preview build/native/Orbit.png 576 324 1 2
+build/preview build/native/Kanagawa.png 576 324 10 3
+build/preview build/native/Starry.png 576 324 10 4
 Native/compile.sh "$tmp/HostProbe.bundle" probe
 "$tmp/HostProbe.bundle/Contents/MacOS/BloomOrbit"

@@ -1,12 +1,18 @@
 <p align="center"><img src="Preview/Icon.png" width="100" alt="ASCII Bloom 像素黑洞"></p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">字符留在原地，光绕着黑洞流动。</p>
+<p align="center">星空旋转，海浪起伏，光绕过黑洞。字符留在原地。</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>下载 Apple 芯片版</strong></a> ·
   <a href="README.md">English</a> ·
   <a href="#从源码编译">从源码编译</a> ·
   <a href="LICENSE">MIT</a>
 </p>
+
+| [星月夜](Docs/Starry.md) | [神奈川冲浪里](Docs/Kanagawa.md) |
+| --- | --- |
+| ![两股风沿着梵高的笔触卷入星空](Preview/Starry.gif) | ![富士山前，巨浪轻摆，三条船在浪下起伏](Preview/Kanagawa.gif) |
+
+ASCII Bloom 把 ASCII 字符动画带到 Mac 桌面和锁屏。两幅画都会在每轮的 **61.8034%** 处回到原作的字符构图。标准速度下恰好是第 10 秒。点击「原作定格」就能停在这一刻。
 
 ![黑洞动态墙纸](Preview/Orbit.gif)
 
@@ -16,15 +22,19 @@
 
 ## 安装与启用
 
-首个公开版本面向 Apple 芯片 Mac，在 macOS 27.2.1 和一台 5K 显示器上完成实测。原生墙纸扩展使用 macOS 私有接口，也面向 macOS 26 构建，但尚未在 26 上验证。系统更新可能影响兼容性。
+安装包适用于 **Apple 芯片 Mac**。三种原生场景均在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞还实测了锁屏、解锁和熄屏唤醒，两幅画通过了扩展快照测试。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 26 上验证。系统更新可能影响兼容性。
 
 1. 从 [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest) 下载 arm64 版 DMG，打开后把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
 2. 从「应用程序」打开应用，桌面即可播放。点 Dock 图标重新打开控制窗口，也可以点菜单栏中的小黑洞。
-3. 若要让锁屏也播放黑洞，前往「系统设置 → 墙纸 → ASCII Bloom」选择「黑洞」。再点「屏幕保护程序 → 自定义」，选择同一张黑洞。使用期间请把应用留在「应用程序」中。
+3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择「黑洞」「神奈川冲浪里」或「星月夜」。再点「屏幕保护程序 → 自定义」，选择同一张画。使用期间请把应用留在「应用程序」中。
 
 **关于签名**　当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
-## 三种场景
+## 五种场景
+
+**[星月夜](Docs/Starry.md)** 让蓝色字符沿梵高的笔触卷入漩涡。月牙悬在原地，柏树尖端轻摆，村里几扇窗户各自微微闪烁。宽屏中央沿用原画，左右两侧用 AI 扩图接续夜空与山脊。[原作来源与许可](ARTWORKS.md)
+
+**[神奈川冲浪里](Docs/Kanagawa.md)** 以葛饰北斋的版画为底本。主浪轻轻起伏，字符沿水纹接力变换。主浪摆幅默认 25%，可从 0% 调到 100%，浪下的水流独立运动。[原作来源与许可](ARTWORKS.md)
 
 **黑洞**使用简化的非旋转黑洞模型计算光线弯曲。桌面和锁屏使用同一时间基准，屏保时光带增强，锁屏时给时钟与账户区域留出暗部，唤醒时亮纹向外扩散。密码验证由 macOS 处理。
 
@@ -36,7 +46,7 @@
 蝶影和代码雨仅在桌面播放，锁屏保留系统选择的墙纸。
 
 - 控制窗口可以切换场景、调整速度和亮度、暂停播放。登录启动默认不主动开启，由你决定。
-- 关闭窗口后应用继续运行。退出应用会移除它绘制的桌面窗口，已在系统设置中选定的黑洞仍可以由系统继续播放。
+- 关闭窗口后应用继续运行。退出应用会移除它绘制的桌面窗口，已在系统设置中选定的墙纸仍可以由系统继续播放。
 - 动画在本机生成，无需账号、联网服务、摄像头、录屏或键盘监听。应用只读检查系统墙纸选择，避免重复绘制。
 
 ## 从源码编译
@@ -60,8 +70,8 @@ BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 
 ## 更新或移除
 
-先在系统设置里分别换回其他墙纸和屏保，关闭已开启的「登录时启动」，退出应用，再替换或移除「应用程序」中的旧版本。更新完成后，打开新版并重新选择黑洞。如果系统仍保留旧画面，可以保存工作后退出登录再重新登录。
+先在系统设置里分别换回其他墙纸和屏保，关闭已开启的「登录时启动」，退出应用，再替换或移除「应用程序」中的旧版本。更新完成后，打开新版并重新选择需要的场景。如果系统仍保留旧画面，可以保存工作后退出登录再重新登录。
 
 尚未验证冷启动后的首次登录画面、多用户切换和多台显示器分别配置墙纸的情况。若遇到问题，欢迎[提交反馈](https://github.com/Celebridge/ASCII-Bloom/issues/new)。
 
-[MIT 许可](LICENSE) © 2026 Celebridge。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。
+代码采用 [MIT 许可](LICENSE)，© 2026 Celebridge。两幅画的数字底本和扩图说明见[美术作品来源](ARTWORKS.md)。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。

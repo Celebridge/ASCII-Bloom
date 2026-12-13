@@ -48,7 +48,13 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 }
 - (instancetype)initWithDevice:(id<MTLDevice>)device shader:(NSString *)path {
     if (!(self=[super init])) return nil;
-    _device=device;
+    _device=device; _wavePercent=defaultWavePercent;
+    NSString *scan=[[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"DP130155.jpg"];
+    if([path isEqual:@"Source/Ink.metal"])scan=@"Assets/Kanagawa/DP130155.jpg";
+    _scene.setWaveSource(scan.fileSystemRepresentation);
+    NSString *night=[path isEqual:@"Source/Ink.metal"] ? @"Assets/Starry/StarryNight.jpg" :
+        [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"StarryNight.jpg"];
+    _scene.setStarrySource(night.fileSystemRepresentation);
     if (!_device) { NSLog(@"No Metal device"); return nil; }
     _queue=[_device newCommandQueue];
     _freeFrames=dispatch_semaphore_create(3);
@@ -81,7 +87,9 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     Settings settings={1080.f*target.width/target.height,float(mode),brightness,0.f};
+    if(mode==Mode::Kanagawa) _scene.setWavePercent(int(_wavePercent));
     auto &letters=_scene.draw(settings.width,time,mode,_atmosphere);
+    if(letters.empty()){ dispatch_semaphore_signal(_freeFrames); return NO; }
     size_t bytes=letters.size()*sizeof(Glyph);
     NSUInteger index=_draws%3;
     if (_buffers[index].length<bytes)

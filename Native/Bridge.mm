@@ -86,6 +86,7 @@ static NSString *const prefsNote=@"local.asciibloom.wallpaper.transport";
 static NSMutableDictionary *slots, *bindings;
 static BOOL asleep,locked,paused;
 static float light=1;
+static int wavePercent=defaultWavePercent;
 static Playback transport;
 static NSTimer *ticker;
 static BOOL observations;
@@ -148,7 +149,10 @@ static const double interval=1./24;
 }
 - (void)apply:(NSDictionary *)info {
     if(info[@"scene"]) for(const auto &spec:catalog) {
-        if(spec.poster && [info[@"scene"] isEqual:@(spec.id)]) _scene=&spec;
+        if(spec.poster && [info[@"scene"] isEqual:@(spec.id)]) {
+            if(_scene!=&spec) os_log(journal,"scene=%{public}s preview=%d",spec.id,_preview);
+            _scene=&spec;
+        }
     }
     if(info[@"presentationMode"]) _mode=info[@"presentationMode"];
     if(info[@"activityState"]) _suspended=[info[@"activityState"] isEqual:@"suspended"];
@@ -168,6 +172,7 @@ static const double interval=1./24;
 }
 - (FrameSample)sample {
     double now=CACurrentMediaTime();
+    _renderer.wavePercent=wavePercent;
     auto frame=transport.frame(now,_scene->period);
     frame.look=_mood.frame(now).look;
     return frame;
@@ -180,7 +185,7 @@ static const double interval=1./24;
     _renderer.atmosphere=frame.look;
     if(drawable && [_renderer renderTo:drawable.texture drawable:drawable time:frame.seconds mode:_scene->mode brightness:light]) {
         _last=CACurrentMediaTime();
-        if(_renderer.draws==1 || _renderer.draws==48) os_log(journal,"presented %{public}lu frames preview=%d",(unsigned long)_renderer.draws,_preview);
+        if(_renderer.draws==1 || _renderer.draws==48) os_log(journal,"presented %{public}lu frames preview=%d scene=%{public}s",(unsigned long)_renderer.draws,_preview,_scene->id);
     }
 }
 - (id)snapshot {
@@ -219,6 +224,9 @@ static void reschedule() {
 }
 static void beginObserving() {
     if(observations) return;
+    NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
+    if([defaults objectForKey:@"wavePercent"])
+        wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
     NSOperationQueue *main=NSOperationQueue.mainQueue;
     NSNotificationCenter *ws=NSWorkspace.sharedWorkspace.notificationCenter;
@@ -240,12 +248,19 @@ static void beginObserving() {
     }
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
-        double base,anchor,rate,lum;
-        if(sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf",&base,&anchor,&rate,&lum)!=4 ||
+        double base,anchor,rate,lum;int strength=defaultWavePercent;
+        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d",&base,&anchor,&rate,&lum,&strength);
+        if(fields<4 || strength<0 || strength>100 ||
             !std::isfinite(base) || fabs(base)>1e10 || !std::isfinite(anchor) || fabs(anchor-CACurrentMediaTime())>10 ||
             !(rate==0 || rate==.5 || rate==1 || rate==1.5) || !(lum>=.5 && lum<=1.35)) return;
         transport.sync(base,anchor,rate);
+        if(fields==5 && strength!=wavePercent) {
+            wavePercent=strength;
+            [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
+        }
         light=lum; paused=rate==0;
+        os_log(journal,"playback rate=%.2f, wave=%d, paused=%d",rate,wavePercent,paused);
+        if(paused && fabs(base-waveKeySecond)<.001) os_log(journal,"reference shutter at 10 seconds");
         for(OrbitSurface *s in slots.allValues) if(!s.suspended) [s draw];
         reschedule();
     }];
@@ -381,6 +396,20 @@ BOOL BloomAccept(NSXPCConnection *connection,id catalog,BloomReadRequest inspect
     connection.remoteObjectInterface=[NSXPCInterface interfaceWithProtocol:@protocol(WallpaperExtensionProxyXPCProtocol)];
     connection.exportedObject=session;
     [connection resume];
+    // On an in-place update the system can retain yesterday's single entry
+    // without asking the new provider for its catalog. Announce it once from
+    // the verified connection, without editing the user's wallpaper store.
+    static dispatch_once_t announce;
+    dispatch_once(&announce,^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,750*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
+            id<WallpaperExtensionProxyXPCProtocol> proxy=[connection remoteObjectProxyWithErrorHandler:^(NSError *err){
+                os_log_error(journal,"catalog handoff failed: %ld",(long)err.code);
+            }];
+            [proxy updateSettingsViewModels:catalog reply:^(NSError *err) {
+                os_log(journal,"catalog handoff status=%ld, entries=%lu",(long)err.code,(unsigned long)BloomScenes().count);
+            }];
+        });
+    });
     return YES;
 }
 
@@ -396,5 +425,13 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    return s.renderer.draws>=2?0:5;
+    if(s.renderer.draws<2 || BloomScenes().count!=3)return 5;
+    [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
+    if(![s snapshot])return 7;
+    [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
+    if(![s snapshot])return 9;
+    [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
+    if(![s snapshot])return 8;
+    NSLog(@"Three picker entries and Orbit / Kanagawa / Starry / Orbit snapshot sequence OK");
+    return 0;
 }

@@ -31,7 +31,7 @@ private struct Catalog: Encodable {
         let choice: Choice
         let contentBadge = Badge.dynamic
         let showInTopLevel = true
-        let sortOrder = 0
+        let sortOrder: Int
         let disposability = Availability.none
     }
     struct Section: Encodable {
@@ -64,10 +64,22 @@ private struct Catalog: Encodable {
             let id = ChoiceKey(id: scene, descriptor: descriptor)
             let image = Preview.image(url: url)
             let isChinese = Locale.preferredLanguages.first?.hasPrefix("zh") == true
-            let name = "ASCII Bloom · " + (isChinese ? title : (scene == "orbit" ? "Orbit" : scene.capitalized))
+            let sceneName: String, description: String
+            switch scene {
+            case "kanagawa":
+                sceneName = "The Great Wave"
+                description = isChinese ? "葛饰北斋 · 固定字符网格" : "Hokusai · Fixed ASCII grid"
+            case "starry":
+                sceneName = "The Starry Night"
+                description = isChinese ? "梵高 · 固定字符网格" : "Van Gogh · Fixed ASCII grid"
+            default:
+                sceneName = scene.capitalized
+                description = isChinese ? "固定字符网格 · 灰阶" : "Grayscale · Fixed ASCII grid"
+            }
+            let name = "ASCII Bloom · " + (isChinese ? title : sceneName)
             let choice = Choice(id: id, provider: provider, identifier: scene,
-                                name: name, localizedDescription: isChinese ? "固定字符网格 · 灰阶" : "Grayscale · Fixed ASCII grid", thumbnail: image)
-            items.append(Item(id: id, localizedName: name, thumbnail: image, choice: choice))
+                                name: name, localizedDescription: description, thumbnail: image)
+            items.append(Item(id: id, localizedName: name, thumbnail: image, choice: choice, sortOrder: items.count))
         }
         guard !items.isEmpty else { return nil }
         let panel = Panel(groups: [Section(items: items)])

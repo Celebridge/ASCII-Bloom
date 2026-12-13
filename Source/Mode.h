@@ -1,8 +1,13 @@
 #pragma once
 
 // Values are also used by the preview command and stored in user preferences.
-enum class Mode : int { Butterfly=0, Rain=1, BlackHole=2 };
+enum class Mode : int { Butterfly=0, Rain=1, BlackHole=2, Kanagawa=3, Starry=4 };
+constexpr bool isPainting(Mode mode) { return mode==Mode::Kanagawa || mode==Mode::Starry; }
 constexpr int orbitSeconds = 16;
+constexpr double goldenFraction=0.6180339887498948482;
+constexpr int defaultWavePercent=25;
+constexpr double waveKeySecond=10.;
+constexpr double wavePeriod=waveKeySecond/goldenFraction;
 
 // One tick per frame at half speed, two at standard, three at 1.5x.
 constexpr int orbitTicksPerSecond = 48;

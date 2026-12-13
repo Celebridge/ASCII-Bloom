@@ -5,6 +5,7 @@
 #import <QuartzCore/QuartzCore.h>
 #include <algorithm>
 #include "Playback.hpp"
+#include "Catalog.hpp"
 
 @interface DesktopWindow : NSWindow
 @end
@@ -25,18 +26,19 @@
 @implementation Bloom {
     NSStatusItem *_status;
     BloomControls *_controls;
-    NSMenuItem *_pause;
+    NSMenuItem *_pause,*_print;
     NSMutableArray<DesktopWindow *> *_windows;
     NSTimer *_timer,*_poll;
     Playback _clock;
     NSMenuItem *_integration, *_exit;
-    BOOL _native;
+    BOOL _native, _storeInitialized;
+    Mode _providerScene;
     NSDate *_storeDate;
     double _lastPush;
     BOOL _asleep, _paused, _testing;
     Mode _mode;
     double _elapsed, _lastTick;
-    NSInteger _speed, _brightness;
+    NSInteger _speed, _brightness, _wavePercent;
     int _testFailures;
 }
 
@@ -48,12 +50,14 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _testing=[NSProcessInfo.processInfo.arguments containsObject:@"--smoke-test"];
     NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
     [prefs registerDefaults:@{@"tempo":@1,@"light":@1}];
+    [prefs registerDefaults:@{@"wavePercent":@(defaultWavePercent)}];
+    _wavePercent=_testing?defaultWavePercent:std::clamp<NSInteger>([prefs integerForKey:@"wavePercent"],0,100);
     _speed=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"tempo"],0,2);
     _brightness=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"light"],0,2);
     // Migrate the previous two-scene preference, keeping the original key intact.
     NSInteger scene=[prefs objectForKey:@"scene"] ? [prefs integerForKey:@"scene"] :
                     ([prefs objectForKey:@"rain"] ? [prefs boolForKey:@"rain"] : 2);
-    _mode=Mode(std::clamp<NSInteger>(scene,0,2));
+    _mode=Mode(std::clamp<NSInteger>(scene,0,int(Mode::Starry)));
     if(_testing || [NSProcessInfo.processInfo.arguments containsObject:@"--black-hole"])
         _mode=Mode::BlackHole;
     _clock.rate(CACurrentMediaTime(),speeds[_speed]);
@@ -101,7 +105,9 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     NSApp.mainMenu=bar;
 }
 - (void)syncPanel {
-    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:_native];
+    _print.hidden=!isPainting(_mode);
+    [_controls setWavePercent:_wavePercent];
+    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:(_native && _mode==_providerScene)];
 }
 - (void)showControls:(id)sender {
     if(_testing) return;
@@ -112,6 +118,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
             NSMenuItem *selection=[NSMenuItem new]; selection.tag=tag;
             [owner change:selection];
         };
+        _controls.swell=^(NSInteger value){ [owner setWavePercent:value]; };
+        _controls.freezePrint=^{ [owner freezePrint:nil]; };
         _controls.playPause=^{ [owner toggle:nil]; };
         _controls.settings=^{ [owner openSettings:nil]; };
     }
@@ -140,7 +148,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     NSImage *symbol=[NSImage imageNamed:@"OrbitTemplate"];
     if(symbol) {
         [symbol setTemplate:YES];
-        symbol.size=NSMakeSize(16,16);
+        symbol.size=NSMakeSize(20,18);
         _status.button.image=symbol;
         _status.button.imagePosition=NSImageOnly;
     } else {
@@ -154,6 +162,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self item:BloomText(@"打开系统墙纸设置…",@"Wallpaper Settings…") action:@selector(openSettings:) tag:0 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
     [self item:BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale") action:@selector(change:) tag:12 menu:menu];
+    [self item:BloomText(@"神奈川冲浪里",@"The Great Wave") action:@selector(change:) tag:13 menu:menu];
+    [self item:BloomText(@"星月夜",@"The Starry Night") action:@selector(change:) tag:14 menu:menu];
     [self item:BloomText(@"蝶影",@"Wings") action:@selector(change:) tag:10 menu:menu];
     [self item:BloomText(@"绿色代码雨",@"Code Rain") action:@selector(change:) tag:11 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
@@ -164,6 +174,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         group.submenu=[NSMenu new];
         for(int j=0;j<3;j++) [self item:choices[i][j] action:@selector(change:) tag:20+10*i+j menu:group.submenu];
     }
+    _print=[self item:BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%") action:@selector(freezePrint:) tag:0 menu:menu];
+    _print.hidden=!isPainting(_mode);
     _pause=[self item:BloomText(@"暂停动画",@"Pause") action:@selector(toggle:) tag:0 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
     _exit=[self item:BloomText(@"退出并恢复原墙纸",@"Quit and Restore Wallpaper") action:@selector(quit:) tag:0 menu:menu];
@@ -197,6 +209,21 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self reconcileWindows];
     [self paint:YES];
 }
+- (void)setWavePercent:(NSInteger)value {
+    if(_mode!=Mode::Kanagawa)return;
+    _wavePercent=std::clamp<NSInteger>(value,0,100);
+    if(!_testing)[NSUserDefaults.standardUserDefaults setInteger:_wavePercent forKey:@"wavePercent"];
+    [_controls setWavePercent:_wavePercent];
+    [self pushPlayback];
+    [self paint:YES];
+}
+- (void)freezePrint:(id)sender {
+    if(!isPainting(_mode))return;
+    _paused=YES;
+    _clock.sync(waveKeySecond,CACurrentMediaTime(),0.);
+    _pause.title=BloomText(@"继续播放",@"Play");
+    [self syncPanel]; [self pushPlayback]; [self refresh]; [self paint:YES];
+}
 - (void)toggle:(id)sender {
     _paused=!_paused;
     _clock.rate(CACurrentMediaTime(),_paused?0:speeds[_speed]);
@@ -216,7 +243,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)pushPlayback {
     if(_testing) return;
     double now=CACurrentMediaTime(); _lastPush=now;
-    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness])];
+    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
 }
 - (void)poll:(NSTimer *)sender {
@@ -226,12 +253,29 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(!modified || [modified isEqual:_storeDate]) return;
     NSDictionary *doc=[NSDictionary dictionaryWithContentsOfFile:file];
     if(!doc) return;
+    BOOL alreadyKnown=_storeInitialized; _storeInitialized=YES;
     _storeDate=modified;
     NSArray *choices=doc[@"AllSpacesAndDisplays"][@"Desktop"][@"Content"][@"Choices"];
     BOOL selected=NO;
-    for(NSDictionary *choice in choices)
-        if([choice[@"Provider"] isEqual:@"local.asciibloom.wallpaper.orbit"]) selected=YES;
-    if(selected==_native) return;
+    Mode chosen=Mode::BlackHole;
+    for(NSDictionary *choice in choices) {
+        if(![choice[@"Provider"] isEqual:@"local.asciibloom.wallpaper.orbit"]) continue;
+        selected=YES;
+        NSData *data=choice[@"Configuration"];
+        if([data isKindOfClass:NSData.class]) for(const auto &spec:catalog) {
+            if(spec.poster && [data isEqual:[@(spec.id) dataUsingEncoding:NSUTF8StringEncoding]])
+                chosen=spec.mode;
+        }
+    }
+    if(selected==_native && (!selected || chosen==_providerScene)) return;
+    // Follow an explicit selection in System Settings; keep an app-only
+    // desktop override when only the timestamp of the store has changed.
+    if(selected && (alreadyKnown || _mode==Mode::BlackHole || isPainting(_mode))) {
+        _mode=chosen;
+        [NSUserDefaults.standardUserDefaults setInteger:int(chosen) forKey:@"scene"];
+        [self syncChecks:_status.menu];
+    }
+    _providerScene=chosen;
     _native=selected;
     [self syncPanel];
     _integration.title=selected?BloomText(@"ASCII Bloom · 系统墙纸",@"ASCII Bloom · System Wallpaper"):BloomText(@"ASCII Bloom · 桌面模式",@"ASCII Bloom · Desktop");
@@ -242,7 +286,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self reconcileWindows];
 }
 - (void)reconcileWindows {
-    BOOL hide=_native && _mode==Mode::BlackHole;
+    BOOL hide=_native && _mode==_providerScene;
     for(DesktopWindow *window in _windows) {
         if(hide) [window orderOut:nil];
         else if(!window.isVisible) [window orderFrontRegardless];
@@ -289,7 +333,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         win.contentView=view;
         [win setFrame:screen.frame display:NO];
         [_windows addObject:win];
-        if(!_native || _mode!=Mode::BlackHole) [win orderFrontRegardless];
+        if(!_native || _mode!=_providerScene) [win orderFrontRegardless];
     }
     [self paint:YES];
     [self refresh];
@@ -297,15 +341,16 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)paint:(BOOL)force {
     if(_asleep) return;
     float instant=_elapsed;
-    if(_mode==Mode::BlackHole) {
-        instant=_clock.frame(CACurrentMediaTime()).seconds;
+    if(_mode==Mode::BlackHole || isPainting(_mode)) {
+        instant=_clock.frame(CACurrentMediaTime(),isPainting(_mode)?wavePeriod:orbitSeconds).seconds;
     }
     [_controls renderTime:instant];
-    if(_native && _mode==Mode::BlackHole) return;
+    if(_native && _mode==_providerScene) return;
     for(NSWindow *window in _windows) {
         if(!force && !(window.occlusionState & NSWindowOcclusionStateVisible)) continue;
         Canvas *view=(Canvas *)window.contentView;
         id<CAMetalDrawable> drawable=[(CAMetalLayer *)view.layer nextDrawable];
+        view.renderer.wavePercent=_wavePercent;
         if(drawable) [view.renderer renderTo:drawable.texture drawable:drawable time:instant
                                        mode:_mode brightness:lights[_brightness]];
     }
@@ -319,7 +364,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)refresh {
     BOOL visible=NO;
     for(NSWindow *window in _windows) visible|=!!(window.occlusionState & NSWindowOcclusionStateVisible);
-    if(_native && _mode==Mode::BlackHole)visible=NO;
+    if(_native && _mode==_providerScene)visible=NO;
     visible|=_controls.isVisible && (_controls.occlusionState & NSWindowOcclusionStateVisible);
     if(!visible || _paused || _asleep) {
         [_timer invalidate]; _timer=nil;
@@ -373,10 +418,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self toggle:nil];
     if(_timer || !_paused) _testFailures++;
     if(_mode!=Mode::BlackHole || [_status.menu itemWithTag:12].state!=NSControlStateValueOn) _testFailures++;
-    for(int scene=0;scene<3;scene++) {
+    for(int scene=0;scene<=int(Mode::Starry);scene++) {
         [self change:[_status.menu itemWithTag:10+scene]];
         if(int(_mode)!=scene || [_status.menu itemWithTag:10+scene].state!=NSControlStateValueOn) _testFailures++;
     }
+    [self freezePrint:nil];
+    if(!_paused || _clock.frame(CACurrentMediaTime(),wavePeriod).seconds!=10) _testFailures++;
     [self toggle:nil];
     [self sleepDisplay];
     if(_timer) _testFailures++;
@@ -385,7 +432,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)endTest {
     Canvas *view=(Canvas *)_windows.firstObject.contentView;
-    NSLog(@"Black hole, butterfly and rain, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
+    NSLog(@"Orbit, Wings, Code Rain, Kanagawa and Starry, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
           (unsigned long)view.renderer.draws,_testFailures);
     if(_testFailures) exit(3);
     [self quit:nil];

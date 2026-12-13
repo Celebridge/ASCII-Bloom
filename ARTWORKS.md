@@ -1,0 +1,33 @@
+# Artwork sources · 美术作品来源
+
+## The Great Wave · 神奈川冲浪里
+
+Katsushika Hokusai (葛饰北斋, 1760–1849), *Under the Wave off Kanagawa*, from *Thirty-six Views of Mount Fuji*, circa 1830–32. Woodblock print, ink and color on paper.
+
+The Metropolitan Museum of Art, H. O. Havemeyer Collection, Bequest of Mrs. H. O. Havemeyer, 1929. Accession JP1847, object 45434.
+
+- [Museum record](https://www.metmuseum.org/art/collection/search/45434) · [Open Access policy](https://www.metmuseum.org/policies/image-resources) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+- [Full scan DP130155.jpg](https://images.metmuseum.org/CRDImages/as/original/DP130155.jpg) · [Museum web preview](https://images.metmuseum.org/CRDImages/as/web-large/DP130155.jpg)
+- SHA-256 of the unmodified full scan: `cbb9988f2f18b9180a1cc0cf5dbb0e3bbf8f2e85d17930cf6ca9ab36fac36303`
+
+The museum identifies the print as public domain. The two files in Assets/Kanagawa are the museum's unmodified Open Access image and web preview under CC0. The project's MIT license covers its own code. The motion, character mapping, color choices and extended sea outside the print are an interpretation by ASCII Bloom. The museum does not endorse this project.
+
+原作是葛饰北斋《富岳三十六景》中的《神奈川冲浪里》。参考底本为大都会艺术博物馆藏 JP1847。字符造型、色彩取舍、浪与船的运动以及宽屏两侧的延展由 ASCII Bloom 制作。题签通过细密字符保留轮廓，不作文字转录。每轮在约 61.8034% 处回到原作取样时的构图。
+
+## The Starry Night · 星月夜
+
+Vincent van Gogh (1853–1890), *The Starry Night*, Saint-Rémy, June 1889. Oil on canvas. The Museum of Modern Art, New York. Acquired through the Lillie P. Bliss Bequest (by exchange), 472.1941.
+
+- [MoMA collection record](https://www.moma.org/collection/works/79802)
+- [Wikimedia Commons file page and rights statement](https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh_Starry_Night.jpg) · [JPEG, 1879 × 1500](https://upload.wikimedia.org/wikipedia/commons/d/de/Vincent_van_Gogh_Starry_Night.jpg)
+- SHA-256 of Assets/Starry/StarryNight.jpg, stored unchanged under a shorter name, is `61198f7d116b41358711306144fcaa4050bf8e485451d9d4f000b4cb96d78d65`.
+
+Commons marks this reproduction as PD-Art and describes it as public domain in the United States. Other jurisdictions can treat reproductions differently. The project uses the Commons file for pigment sampling and brush direction. ASCII Bloom supplies the cropping of the unpainted border, ASCII palettes, directional motion, tree and window details and the landscape continuing beyond the sides. The MIT license applies to the project code. No endorsement by MoMA is implied.
+
+底本取自维基共享资源的上述文件，保留原文件内容。该页面以 PD-Art 标注图像，并说明不同地区可能对复制品有不同规定。MoMA 馆藏页面用于核对作品信息。应用在本地取样。
+
+### Widescreen extension · 宽屏延展
+
+The file `Assets/Starry/StarryWide.png` (1774 × 887) is an AI outpainting made for this project with OpenAI image generation from the Commons JPEG above. Its SHA-256 is `1f3f6268fd6efb554dd166e07985eab4fd9698099eea23f60d6a6fe4bdd31010`. The renderer takes the central composition from the original scan and samples the generated artwork only along the sides, including a narrow overlap for alignment. The new landscape is an interpretation by ASCII Bloom.
+
+宽屏版以原图为底本，使用 OpenAI 图像工具补画左右两侧。原画主体沿用原图，补画区域仅在两侧及狭窄的过渡区参与字符取样。新增的云带、山脊和村庄属于现代演绎。

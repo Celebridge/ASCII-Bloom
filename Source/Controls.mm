@@ -1,4 +1,5 @@
 #import "Controls.h"
+#include "Catalog.hpp"
 #import <ServiceManagement/ServiceManagement.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -25,7 +26,9 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     Renderer *_renderer;
     NSSegmentedControl *_scene,*_speed,*_light;
     NSTextField *_description,*_loginHint;
-    NSButton *_pause;
+    NSButton *_pause,*_print;
+    NSSlider *_swellSlider;
+    NSTextField *_amplitude;
     NSSwitch *_login;
     Mode _mode;
     float _intensity;
@@ -51,10 +54,19 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _renderer=[[Renderer alloc] initWithDevice:device shader:[NSBundle.mainBundle pathForResource:@"Ink" ofType:@"metal"]];
     if(!_renderer) return nil;
 
-    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Code rain")]
-                 rect:NSMakeRect(21,205,336,30) name:BloomText(@"动画场景",@"Scene")];
+    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Code rain")]
+                 rect:NSMakeRect(21,205,422,30) name:BloomText(@"动画场景",@"Scene")];
+    _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,203,116,34),self,@selector(freeze:));
+    _print.toolTip=BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
     _pause=actionButton(body,@"",NSMakeRect(570,203,113,34),self,@selector(toggle:));
     _description=textField(body,@"",NSMakeRect(25,177,655,20),13,YES);
+    _amplitude=textField(body,@"",NSMakeRect(322,178,147,20),12);
+    _swellSlider=[NSSlider sliderWithValue:defaultWavePercent minValue:0 maxValue:100 target:self action:@selector(adjust:)];
+    _swellSlider.frame=NSMakeRect(463,176,218,22);
+    _swellSlider.continuous=YES;
+    _swellSlider.accessibilityLabel=BloomText(@"主浪摆幅",@"Wave amplitude");
+    _swellSlider.toolTip=BloomText(@"0% 固定主浪，100% 恢复初版摆幅。水纹独立流动。",@"0% holds the crest still. 100% restores the full sweep. Currents keep flowing.");
+    [body addSubview:_swellSlider];
     divider(body,164);
     textField(body,BloomText(@"播放速度",@"Speed"),NSMakeRect(25,126,110,20),13);
     textField(body,BloomText(@"画面亮度",@"Brightness"),NSMakeRect(365,126,105,20),13);
@@ -81,10 +93,18 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 }
 - (void)select:(NSSegmentedControl *)control {
     NSInteger index=control.selectedSegment;
-    if(index<0 || index>2) return;
-    const NSInteger order[]={12,10,11};
-    if(self.choose) self.choose(control==_scene?order[index]:(control==_speed?20:30)+index);
+    if(index<0 || index>=control.segmentCount) return;
+    if(self.choose) self.choose(control==_scene?10+int(catalog[index].mode):(control==_speed?20:30)+index);
 }
+- (void)setWavePercent:(NSInteger)value {
+    _renderer.wavePercent=value;
+    if(_swellSlider.integerValue!=value)_swellSlider.integerValue=value;
+    _amplitude.stringValue=[NSString stringWithFormat:@"%@  %ld%%",BloomText(@"主浪摆幅",@"Amplitude"),(long)value];
+}
+- (void)adjust:(NSSlider *)sender {
+    if(self.swell)self.swell(sender.integerValue);
+}
+- (void)freeze:(id)sender { if(self.freezePrint)self.freezePrint(); }
 - (void)toggle:(id)sender { if(self.playPause) self.playPause(); }
 - (void)openSettings:(id)sender { if(self.settings) self.settings(); }
 - (void)updateLogin {
@@ -108,13 +128,33 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 }
 - (void)updateMode:(Mode)mode speed:(NSInteger)speed light:(NSInteger)light paused:(BOOL)paused native:(BOOL)native {
     _mode=mode;
-    _scene.selectedSegment=mode==Mode::BlackHole?0:(mode==Mode::Butterfly?1:2);
+    BOOL wave=mode==Mode::Kanagawa;
+    _print.hidden=!isPainting(mode);
+    _swellSlider.hidden=_amplitude.hidden=!wave;
+    _description.frame=NSMakeRect(25,177,wave?290:655,20);
+    // Fit the entire print inside the wide preview window.
+    CGFloat previewWidth=wave?390:(mode==Mode::Starry?466:704);
+    if(_surface.frame.size.width!=previewWidth){
+        [CATransaction begin];[CATransaction setDisableActions:YES];
+        _surface.frame=CGRectMake((704-previewWidth)*.5,0,previewWidth,262);
+        _surface.drawableSize=CGSizeMake(2*previewWidth,524);
+        [CATransaction commit];
+    }
+    for(NSInteger i=0;i<_scene.segmentCount;i++) if(catalog[i].mode==mode) _scene.selectedSegment=i;
     _speed.selectedSegment=speed; _light.selectedSegment=light;
     _intensity=light==0?.55f:(light==1?1.f:1.32f);
     _pause.title=paused?BloomText(@"继续",@"Play"):BloomText(@"暂停",@"Pause");
     _pause.image=[NSImage imageWithSystemSymbolName:paused?@"play.fill":@"pause.fill" accessibilityDescription:nil];
     _pause.imagePosition=NSImageLeft;
-    if(mode==Mode::BlackHole)
+    if(mode==Mode::Kanagawa)
+        _description.stringValue=native ?
+          BloomText(@"神奈川冲浪里  ·  系统墙纸  ·  61.8% 原作帧",@"The Great Wave  ·  System  ·  61.8%") :
+          BloomText(@"神奈川冲浪里  ·  桌面  ·  61.8% 原作帧",@"The Great Wave  ·  Desktop  ·  61.8%");
+    else if(mode==Mode::Starry)
+        _description.stringValue=native ?
+          BloomText(@"星月夜  ·  梵高  ·  系统墙纸  ·  61.8% 原作帧",@"The Starry Night  ·  Van Gogh  ·  System wallpaper  ·  61.8%") :
+          BloomText(@"星月夜  ·  梵高  ·  仅桌面播放。可在系统墙纸和屏保中选用。",@"The Starry Night  ·  Desktop only. Also available in Wallpaper and Screen Saver.");
+    else if(mode==Mode::BlackHole)
         _description.stringValue=native ? BloomText(@"系统墙纸已启用。锁屏时会自动调整光带亮度。",@"System wallpaper enabled. The light shifts as your Mac locks.") :
             BloomText(@"当前只在桌面播放。在系统墙纸和屏幕保护程序中选择 ASCII Bloom，即可接入锁屏。",@"Desktop only. Select ASCII Bloom in Wallpaper and Screen Saver to use it on the Lock Screen.");
     else

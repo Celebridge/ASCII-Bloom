@@ -2,13 +2,19 @@
   <img src="Preview/Icon.png" width="100" alt="ASCII Bloom pixel black hole">
 </p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">A black hole drawn with stationary characters on your Mac desktop and Lock Screen.</p>
+<p align="center">Watch the sky turn, the wave rise and light bend around a black hole. The characters stay in place.</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>Download for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#build-from-source">Build from source</a> ·
   <a href="LICENSE">MIT</a>
 </p>
+
+| [The Starry Night](Docs/Starry.md) | [The Great Wave](Docs/Kanagawa.md) |
+| --- | --- |
+| ![Two currents curl through Van Gogh’s night sky](Preview/Starry.gif) | ![Hokusai’s crest sways above three boats and Mount Fuji](Preview/Kanagawa.gif) |
+
+ASCII Bloom brings animated ASCII scenes to the Mac desktop and Lock Screen. Each painting returns to its original composition in ASCII at **61.8034%** of every loop. That’s exactly ten seconds at normal speed. Select **Print frame** to pause there.
 
 ![Orbit, an animated monochrome black hole formed by changing ASCII glyphs](Preview/Orbit.gif)
 
@@ -18,15 +24,19 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The first public build targets **Apple silicon**. The full desktop and Lock Screen experience was tested on **macOS 27.2.1**, on one 5K display. The native extension uses private macOS APIs. It also targets macOS 26, which has not been tested.
+The download is for **Apple silicon**. We tested all three native scenes on the desktop with **macOS 27.2.1** and one 5K display. We also tested locking, unlocking and waking the display with Orbit. Both paintings passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use Orbit on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose **Orbit**. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use Orbit, The Great Wave or The Starry Night on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
-## Three scenes
+## Five scenes
+
+**[The Starry Night](Docs/Starry.md)** follows Van Gogh’s brushwork in two curling currents of light. The crescent stays still as the cypress tips sway and eight small groups of windows flicker. On wide screens, the central composition comes from the original scan. AI-generated extensions continue the sky and landscape at both sides. [Artwork and source](ARTWORKS.md)
+
+**[The Great Wave](Docs/Kanagawa.md)** translates Hokusai’s woodblock print into a fixed grid of ASCII characters. Light travels along the ink lines beneath the boats. Adjust the crest motion from 0% to 100% without changing the currents. The default is 25%. [Artwork and source](ARTWORKS.md)
 
 **Orbit** follows light rays through a simplified model of a non-rotating black hole. The same clock drives the native wallpaper and screen saver. The disk brightens in idle mode, leaves room for the system clock and login controls, and sends a ripple outward on wake. macOS handles authentication.
 
@@ -62,7 +72,7 @@ Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interr
 
 ## Upgrade or uninstall
 
-First change both Wallpaper and Screen Saver to other choices in System Settings. Turn off **Open at login** if enabled, then quit ASCII Bloom. Replace or remove the app in Applications. If you upgrade, open the new version and reselect Orbit. If macOS keeps an old wallpaper connection, logging out and back in after saving your work can refresh it.
+First change both Wallpaper and Screen Saver to other choices in System Settings. Turn off **Open at login** if enabled, then quit ASCII Bloom. Replace or remove the app in Applications. If you upgrade, open the new version and reselect the scene. If macOS keeps an old wallpaper connection, logging out and back in after saving your work can refresh it.
 
 The cold-boot login screen, multiple users and per-Space or mixed-display assignments are outside the tested setup. If a future system update breaks the provider, use the desktop-only build.
 
@@ -70,4 +80,4 @@ The cold-boot login screen, multiple users and per-Space or mixed-display assign
 
 ## License
 
-[MIT](LICENSE) © 2026 Celebridge. Includes protocol declarations adapted from [Driftwood](https://github.com/iamEvanYT/driftwood). Thanks to the [Aerial developers](https://aerialscreensaver.github.io/developers/) for sharing their work on macOS screen savers.
+Code © 2026 Celebridge under the [MIT license](LICENSE). See [artwork sources and rights](ARTWORKS.md) for the reproductions and widescreen extension. Includes protocol declarations adapted from [Driftwood](https://github.com/iamEvanYT/driftwood). Thanks to the [Aerial developers](https://aerialscreensaver.github.io/developers/) for sharing their work on macOS screen savers.

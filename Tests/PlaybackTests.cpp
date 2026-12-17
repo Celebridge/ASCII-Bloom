@@ -1,9 +1,54 @@
 #include "Scene.hpp"
 #include "Playback.hpp"
+#include "Ninth.hpp"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
+static void checkCadence(){
+    ninth::Passage visitor;
+    auto count=[&](double from, int frames, Mode mode, double rate, bool desktop){
+        ninth::Cadence c;
+        int n=0;
+        for(int i=0;i<frames;i++){
+            double stamp=from+i/24.+.0028*std::sin(.71*i);
+            n+=c.due(stamp,mode,rate,desktop,visitor);
+        }
+        return n;
+    };
+    auto scene=Mode::Starry;
+    assert(count(0,240,scene,.5,true)==120);
+    assert(count(0,240,scene,1,true)==240);
+    assert(count(0,240,scene,1.5,true)==240);
+    assert(count(0,240,scene,.5,false)==240);
+    for(auto mode:{Mode::Sunrise,Mode::Kanagawa,Mode::BlackHole}){
+        assert(count(0,240,mode,.5,true)==120);
+        assert(count(0,240,mode,1,true)==240);
+        assert(count(0,240,mode,.5,false)==240);
+        ninth::Cadence active;
+        for(int i=0;i<240;i++)assert(active.due(i/24.,mode,.5,true,visitor,true));
+    }
+    for(auto mode:{Mode::Butterfly,Mode::Rain})
+        assert(count(0,240,mode,.5,true)==240);
+    ninth::Cadence clock;
+    assert(clock.due(20,scene,.5,true,visitor));
+    assert(!clock.due(20.04,scene,.5,true,visitor));
+    visitor.present(Stage::Locked,20.05);
+    assert(clock.due(20.06,scene,.5,true,visitor));
+    assert(count(20.1,240,scene,.5,true)==240);
+    visitor.present(Stage::Desktop,31);
+    assert(count(31,24*26,scene,.5,true)==24*26);
+    assert(count(58,240,scene,.5,true)==120);
+    clock.wake(70);
+    for(int i=0;i<60;i++)assert(clock.due(70+i/24.,scene,.5,true,visitor));
+    assert(clock.due(72.5,scene,.5,true,visitor));
+    assert(!clock.due(72.54,scene,.5,true,visitor));
+    assert(clock.due(130,scene,.5,true,visitor));
+    assert(!clock.due(130.04,scene,.5,true,visitor));
+    puts("Quiet half-speed desktop 12 Hz, motion, wake and other modes 24 Hz OK");
+}
+
 int main() {
+    checkCadence();
     Playback a,b;
     auto desk=a.frame(3515.);
     a.present(Stage::Idle,3515.);

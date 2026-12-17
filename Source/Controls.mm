@@ -54,7 +54,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _renderer=[[Renderer alloc] initWithDevice:device shader:[NSBundle.mainBundle pathForResource:@"Ink" ofType:@"metal"]];
     if(!_renderer) return nil;
 
-    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Code rain")]
+    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"日出",@"Sunrise"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Rain")]
                  rect:NSMakeRect(21,205,422,30) name:BloomText(@"动画场景",@"Scene")];
     _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,203,116,34),self,@selector(freeze:));
     _print.toolTip=BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
@@ -133,7 +133,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _swellSlider.hidden=_amplitude.hidden=!wave;
     _description.frame=NSMakeRect(25,177,wave?290:655,20);
     // Fit the entire print inside the wide preview window.
-    CGFloat previewWidth=wave?390:(mode==Mode::Starry?466:704);
+    CGFloat previewWidth=wave?390:(isPainting(mode)?466:704);
     if(_surface.frame.size.width!=previewWidth){
         [CATransaction begin];[CATransaction setDisableActions:YES];
         _surface.frame=CGRectMake((704-previewWidth)*.5,0,previewWidth,262);
@@ -154,6 +154,10 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
         _description.stringValue=native ?
           BloomText(@"星月夜  ·  梵高  ·  系统墙纸  ·  61.8% 原作帧",@"The Starry Night  ·  Van Gogh  ·  System wallpaper  ·  61.8%") :
           BloomText(@"星月夜  ·  梵高  ·  仅桌面播放。可在系统墙纸和屏保中选用。",@"The Starry Night  ·  Desktop only. Also available in Wallpaper and Screen Saver.");
+    else if(mode==Mode::Sunrise)
+        _description.stringValue=native ?
+          BloomText(@"日出·印象  ·  莫奈  ·  系统墙纸  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  System wallpaper  ·  61.8%") :
+          BloomText(@"日出·印象  ·  莫奈  ·  桌面播放  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  Desktop  ·  61.8%");
     else if(mode==Mode::BlackHole)
         _description.stringValue=native ? BloomText(@"系统墙纸已启用。锁屏时会自动调整光带亮度。",@"System wallpaper enabled. The light shifts as your Mac locks.") :
             BloomText(@"当前只在桌面播放。在系统墙纸和屏幕保护程序中选择 ASCII Bloom，即可接入锁屏。",@"Desktop only. Select ASCII Bloom in Wallpaper and Screen Saver to use it on the Lock Screen.");

@@ -32,13 +32,19 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     Renderer *renderer=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
         if(const char *value=getenv("BLOOM_SWELL")) renderer.wavePercent=atoi(value);
     if(!renderer)return 6;
+    if(const char *value=getenv("BLOOM_ORBIT_COLUMNS"))[renderer setOrbitDensity:atoi(value)];
+    if(const char *value=getenv("BLOOM_SUNRISE_EV")) renderer.sunriseEV=atof(value);
+    bool sunriseDemo=mode==Mode::Sunrise && getenv("BLOOM_STAGES");
     MTLTextureDescriptor *desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     desc.storageMode=MTLStorageModeShared;desc.usage=MTLTextureUsageRenderTarget;
     // 240 frames to the reference, then 148 frames spanning the remaining
     // 6.18034 s. Frame 240 lands at precisely 10 s. The end is exclusive.
-    constexpr int cut=240, count=388;
+    bool lensDemo=mode==Mode::BlackHole && getenv("BLOOM_STAGES");
+    bool discOnly=mode==Mode::BlackHole && getenv("BLOOM_DISC_ONLY");
+    double end=mode==Mode::BlackHole?(discOnly?orbitSeconds:lensDemo?40.:lens::duration):wavePeriod;
+    int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
     for(int i=0;i<count;i++) @autoreleasepool {
-        double stamp=i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
+        double stamp=mode==Mode::BlackHole?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
         double until=CACurrentMediaTime()+10;
         while(!input.readyForMoreMediaData){
             if(writer.status==AVAssetWriterStatusFailed || CACurrentMediaTime()>until){ NSLog(@"%@",writer.error);return 7;}
@@ -47,25 +53,37 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
         CVPixelBufferRef pixels=nullptr;
         if(CVPixelBufferPoolCreatePixelBuffer(nullptr,bridge.pixelBufferPool,&pixels)!=kCVReturnSuccess)return 8;
         auto texture=[device newTextureWithDescriptor:desc iosurface:CVPixelBufferGetIOSurface(pixels) plane:0];
+        if(mode==Mode::BlackHole && !discOnly){
+            Atmosphere look;
+            if(lensDemo){
+                static Playback transport;
+                transport.present(stamp>=1 && stamp<19?Stage::Locked:Stage::Desktop,stamp);
+                if(i==360)transport.wake(stamp);
+                look=transport.frame(stamp).look;
+            }
+            look.trip=lensDemo?lens::rehearsal(stamp):lens::orbit(stamp);
+            renderer.atmosphere=look;
+        }
+        if(sunriseDemo)renderer.morning=harbour::rehearsal(stamp);
         BOOL rendered=[renderer renderTo:texture drawable:nil time:stamp mode:mode brightness:1];
         BOOL accepted=rendered && [bridge appendPixelBuffer:pixels withPresentationTime:CMTimeMakeWithSeconds(stamp,1000000)];
         CVPixelBufferRelease(pixels);
         if(!accepted){NSLog(@"%@",writer.error);return 9;}
     }
-    [writer endSessionAtSourceTime:CMTimeMakeWithSeconds(wavePeriod,1000000)];
+    [writer endSessionAtSourceTime:CMTimeMakeWithSeconds(end,1000000)];
     [input markAsFinished];
     auto done=dispatch_semaphore_create(0);
     [writer finishWritingWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
     if(dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC)))return 10;
     if(writer.status!=AVAssetWriterStatusCompleted){NSLog(@"%@",writer.error);return 11;}
-    printf("%d frames. %d x %d. Reference at 10.000000 s, end %.9f s\n",count,w,h,wavePeriod);
+    printf("%d frames. %d x %d. end %.9f s\n",count,w,h,end);
     return 0;
 }
 int main(int argc,char **argv) {
     @autoreleasepool {
         if(argc!=4 && argc!=5)return 2;
         Mode mode=argc==5 ? Mode(atoi(argv[4])) : Mode::Kanagawa;
-        if(!isPainting(mode))return 2;
+        if(!isPainting(mode) && mode!=Mode::BlackHole)return 2;
         int w=atoi(argv[2]),h=atoi(argv[3]);
         if(w<64 || h<64 || w>4096 || h>4096 || w%2 || h%2)return 2;
         return writeMovie([NSURL fileURLWithPath:@(argv[1])],w,h,mode);

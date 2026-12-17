@@ -31,3 +31,14 @@ Commons marks this reproduction as PD-Art and describes it as public domain in t
 The file `Assets/Starry/StarryWide.png` (1774 × 887) is an AI outpainting made for this project with OpenAI image generation from the Commons JPEG above. Its SHA-256 is `1f3f6268fd6efb554dd166e07985eab4fd9698099eea23f60d6a6fe4bdd31010`. The renderer takes the central composition from the original scan and samples the generated artwork only along the sides, including a narrow overlap for alignment. The new landscape is an interpretation by ASCII Bloom.
 
 宽屏版以原图为底本，使用 OpenAI 图像工具补画左右两侧。原画主体沿用原图，补画区域仅在两侧及狭窄的过渡区参与字符取样。新增的云带、山脊和村庄属于现代演绎。
+
+## Impression, Sunrise · 日出·印象
+
+Claude Monet (1840–1926), *Impression, soleil levant*, 1872. Oil on canvas. Musée Marmottan Monet, Paris, inventory 4014.
+
+- [Museum record](https://www.marmottan.fr/notice/4014/) · [Wikimedia Commons reproduction and rights statement](https://commons.wikimedia.org/wiki/File:Monet_-_Impression,_Sunrise.jpg) · [Original JPEG, 5773 × 4478](https://upload.wikimedia.org/wikipedia/commons/5/59/Monet_-_Impression%2C_Sunrise.jpg)
+- SHA-256 of the unchanged scan stored as `Assets/Sunrise/Impression.jpg` is `c373a57866b89a161e130bfe58f94608bc7eacb4591c4a3315ef29ecde51151e`.
+
+Wikimedia Commons identifies this reproduction with the Public Domain Mark. The ASCII palette, widescreen continuation, motion of the boats, morning mist and reflections are interpretations by ASCII Bloom. The MIT license covers the project code.
+
+取样底本是维基共享资源的原始文件。字符配色、宽屏两侧的延展、船只和晨雾的运动以及水面反光均为 ASCII Bloom 的演绎。

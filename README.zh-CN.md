@@ -12,7 +12,7 @@
 | --- | --- |
 | ![两股风沿着梵高的笔触卷入星空](Preview/Starry.gif) | ![富士山前，巨浪轻摆，三条船在浪下起伏](Preview/Kanagawa.gif) |
 
-ASCII Bloom 把 ASCII 字符动画带到 Mac 桌面和锁屏。两幅画都会在每轮的 **61.8034%** 处回到原作的字符构图。标准速度下恰好是第 10 秒。点击「原作定格」就能停在这一刻。
+ASCII Bloom 把 ASCII 字符动画带到 Mac 桌面和锁屏。三幅画都会在每轮的 **61.8034%** 处回到原作的字符构图。标准速度下恰好是第 10 秒。点击「原作定格」就能停在这一刻。
 
 ![黑洞动态墙纸](Preview/Orbit.gif)
 
@@ -22,11 +22,11 @@ ASCII Bloom 把 ASCII 字符动画带到 Mac 桌面和锁屏。两幅画都会�
 
 ## 安装与启用
 
-安装包适用于 **Apple 芯片 Mac**。三种原生场景均在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞和《星月夜》实测过锁屏与解锁，黑洞还测试了熄屏唤醒。两幅画均通过扩展快照测试。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 26 上验证。系统更新可能影响兼容性。
+安装包适用于 **Apple 芯片 Mac**。此前的黑洞、《神奈川冲浪里》和《星月夜》已在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞和《星月夜》实测过锁屏与解锁，黑洞还测试了熄屏唤醒。四种原生场景均通过扩展快照测试。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 26 上验证。系统更新可能影响兼容性。
 
 1. 从 [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest) 下载 arm64 版 DMG，打开后把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
 2. 从「应用程序」打开应用，桌面即可播放。点 Dock 图标重新打开控制窗口，也可以点菜单栏中的小黑洞。
-3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择「黑洞」「神奈川冲浪里」或「星月夜」。再点「屏幕保护程序 → 自定义」，选择同一张画。使用期间请把应用留在「应用程序」中。
+3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择「黑洞」「神奈川冲浪里」「日出·印象」或「星月夜」。再点「屏幕保护程序 → 自定义」，选择同一张画。使用期间请把应用留在「应用程序」中。
 
 **关于签名**　当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
@@ -36,13 +36,17 @@ ASCII Bloom 把 ASCII 字符动画带到 Mac 桌面和锁屏。两幅画都会�
 
 这段动画适用于 575 × 202 的字符网格。其他网格尺寸继续播放原版《星月夜》。
 
-## 五种场景
+## 六种场景
+
+**[日出·印象](Docs/Sunrise.md)** 让莫奈笔下的港口从晨雾中浮现。船桨划过水面，橘红色的倒影随波散开。公开版不使用位置数据。
+
+![日出时分的水面与船影](Preview/Sunrise.gif)
 
 **[星月夜](Docs/Starry.md)** 让蓝色字符沿梵高的笔触卷入漩涡。月牙悬在原地，柏树尖端轻摆，村里几扇窗户各自微微闪烁。宽屏中央沿用原画，左右两侧用 AI 扩图接续夜空与山脊。[原作来源与许可](ARTWORKS.md)
 
 **[神奈川冲浪里](Docs/Kanagawa.md)** 以葛饰北斋的版画为底本。主浪轻轻起伏，字符沿水纹接力变换。主浪摆幅默认 25%，可从 0% 调到 100%，浪下的水流独立运动。[原作来源与许可](ARTWORKS.md)
 
-**黑洞**使用简化的非旋转黑洞模型计算光线弯曲。桌面和锁屏使用同一时间基准，屏保时光带增强，锁屏时给时钟与账户区域留出暗部，唤醒时亮纹向外扩散。密码验证由 macOS 处理。
+**黑洞**在 16:9 显示器上使用 720 × 252 的字符网格。推荐用 0.5× 速度看看加宽后吸积盘外缘的光纹。渲染器使用简化的非旋转黑洞模型计算光线弯曲。桌面和锁屏使用同一时间基准，屏保时光带增强，锁屏时给时钟与账户区域留出暗部，唤醒时亮纹向外扩散。密码验证由 macOS 处理。
 
 | 蝶影 | 代码雨 |
 | --- | --- |
@@ -80,4 +84,4 @@ BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 
 尚未验证冷启动后的首次登录画面、多用户切换和多台显示器分别配置墙纸的情况。若遇到问题，欢迎[提交反馈](https://github.com/Celebridge/ASCII-Bloom/issues/new)。
 
-代码采用 [MIT 许可](LICENSE)，© 2026 Celebridge。两幅画的数字底本和扩图说明见[美术作品来源](ARTWORKS.md)。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。
+代码采用 [MIT 许可](LICENSE)，© 2026 Celebridge。三幅画的数字底本和扩图说明见[美术作品来源](ARTWORKS.md)。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。

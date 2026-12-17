@@ -299,6 +299,11 @@ void Kanagawa::project(float span,std::vector<Glyph> &frame){
         if(x>=8 && x<=57 && y>21 && y<132) fine.push_back({i,j});
         frame.push_back({{px,py,cellH,0},{0,0,0,0}});
     }
+    layout={unsigned(nx),unsigned(ny),0,0,0,0,cellH};
+    if(!fine.empty()){
+        auto a=fine.front(),b=fine.back();
+        layout.x=a.i; layout.y=a.j; layout.w=b.i-a.i+1; layout.h=b.j-a.j+1;
+    }
     for(auto loc:fine){
         size_t k=loc.j*nx+loc.i;
         Cell base=grid[k];auto anchor=frame[k].position;

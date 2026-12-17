@@ -5,7 +5,12 @@ target="$1/Contents"
 mkdir -p build/native "$target/MacOS" "$target/Resources"
 cp Native/Info.plist "$target/Info.plist"
 cp Source/Ink.metal "$target/Resources/"
-cp build/native/{Orbit,Kanagawa,Starry}.png Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png ARTWORKS.md "$target/Resources/"
+cp build/native/{Orbit,Kanagawa,Starry,Sunrise}.png Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg ARTWORKS.md "$target/Resources/"
+if [[ -n "${BLOOM_SUNRISE_SITE:-}" ]]; then
+    cp "$BLOOM_SUNRISE_SITE" "$target/Resources/SunriseSite.plist"
+elif [[ -f "$target/Resources/SunriseSite.plist" ]]; then
+    rm "$target/Resources/SunriseSite.plist"
+fi
 sdk="$(xcrun --show-sdk-path)"
 args=(-target "$(uname -m)-apple-macos15.0" -swift-version 5 -sdk "$sdk" -O -parse-as-library -application-extension -module-name BloomOrbit -import-objc-header Native/BloomWire.h)
 # Some CLT installations expose two declarations of SwiftBridging. Hide the
@@ -22,7 +27,7 @@ PY
     args+=(-Xcc -ivfsoverlay -Xcc "$PWD/build/native/overlay.json" -vfsoverlay "$PWD/build/native/overlay.json")
 fi
 objects=()
-for i in Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Ninth.cpp Source/Renderer.mm Native/Bridge.mm; do
+for i in Source/Scene.cpp Source/Orbit.cpp Source/Kanagawa.cpp Source/Starry.cpp Source/Sunrise.cpp Source/Ninth.cpp Source/Renderer.mm Native/Bridge.mm; do
     name="build/native/$(basename "$i").o"
     xcrun clang++ -ISource -INative -std=c++17 -Wall -Wextra -fobjc-arc -O3 -mmacosx-version-min=15.0 -c "$i" -o "$name"
     objects+=("$name")

@@ -31,6 +31,8 @@ class Kanagawa {
     void project(float span,std::vector<Glyph>& frame);
     void drawPhase(float span,double relativePhase,std::vector<Glyph>& frame, int key=-1);
 public:
+    struct Layout { unsigned cols,rows,x,y,w,h; float pitch; };
+    Layout layout{};
     void setPercent(int value);
     void setSource(std::string path) { source=path; plate.clear(); cache.clear(); width=0; }
     bool ready() const { return !plate.empty(); }

@@ -31,6 +31,8 @@
     NSTimer *_timer,*_poll;
     Playback _clock;
     ninth::Passage _visitor;
+    lens::Flight _flight;
+    ninth::Cadence _cadence;
     NSMenuItem *_integration, *_exit;
     BOOL _native, _storeInitialized;
     Mode _providerScene;
@@ -58,7 +60,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     // Migrate the previous two-scene preference, keeping the original key intact.
     NSInteger scene=[prefs objectForKey:@"scene"] ? [prefs integerForKey:@"scene"] :
                     ([prefs objectForKey:@"rain"] ? [prefs boolForKey:@"rain"] : 2);
-    _mode=Mode(std::clamp<NSInteger>(scene,0,int(Mode::Starry)));
+    _mode=Mode(std::clamp<NSInteger>(scene,0,int(Mode::Sunrise)));
     if(_testing || [NSProcessInfo.processInfo.arguments containsObject:@"--black-hole"])
         _mode=Mode::BlackHole;
     _clock.rate(CACurrentMediaTime(),speeds[_speed]);
@@ -167,6 +169,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self item:BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale") action:@selector(change:) tag:12 menu:menu];
     [self item:BloomText(@"神奈川冲浪里",@"The Great Wave") action:@selector(change:) tag:13 menu:menu];
     [self item:BloomText(@"星月夜",@"The Starry Night") action:@selector(change:) tag:14 menu:menu];
+    [self item:BloomText(@"日出·印象",@"Impression, Sunrise") action:@selector(change:) tag:15 menu:menu];
     [self item:BloomText(@"蝶影",@"Wings") action:@selector(change:) tag:10 menu:menu];
     [self item:BloomText(@"绿色代码雨",@"Code Rain") action:@selector(change:) tag:11 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
@@ -298,6 +301,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)changeSession:(NSNotification *)note {
     BOOL away=[note.name isEqual:@"com.apple.screenIsLocked"];
+    _flight.present(away,CACurrentMediaTime());
     _visitor.present(away?Stage::Locked:Stage::Desktop,CACurrentMediaTime());
 }
 - (void)onEvent:(NSNotification *)note {
@@ -361,6 +365,11 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
             auto event=_visitor.frame(CACurrentMediaTime());
             event.skyRate=speeds[_speed]; view.renderer.visitor=event;
         }
+        if(_mode==Mode::BlackHole){
+            Atmosphere look;
+            look.trip=_flight.frame(CACurrentMediaTime());
+            view.renderer.atmosphere=look;
+        }
         view.renderer.wavePercent=_wavePercent;
         if(drawable) [view.renderer renderTo:drawable.texture drawable:drawable time:instant
                                        mode:_mode brightness:lights[_brightness]];
@@ -370,7 +379,9 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     double now=CACurrentMediaTime();
     _elapsed+=std::clamp(now-_lastTick,0.,.15)*speeds[_speed];
     _lastTick=now;
-    [self paint:NO];
+    bool active=_mode==Mode::BlackHole && _flight.frame(now).light>0;
+    if(_cadence.due(now,_mode,speeds[_speed],!_visitor.locked(),_visitor,active))
+        [self paint:NO];
 }
 - (void)refresh {
     BOOL visible=NO;
@@ -387,7 +398,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     }
 }
 - (void)sleepDisplay { _asleep=YES; [self refresh]; }
-- (void)wakeDisplay { _asleep=NO; [self paint:YES]; [self refresh]; }
+- (void)wakeDisplay {
+    _asleep=NO;
+    _flight.wake(CACurrentMediaTime());
+    _cadence.wake(CACurrentMediaTime());
+    [self paint:YES]; [self refresh];
+}
 - (void)applicationWillTerminate:(NSNotification *)note {
     [_controls orderOut:nil];
     [_timer invalidate]; _timer=nil;
@@ -429,7 +445,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self toggle:nil];
     if(_timer || !_paused) _testFailures++;
     if(_mode!=Mode::BlackHole || [_status.menu itemWithTag:12].state!=NSControlStateValueOn) _testFailures++;
-    for(int scene=0;scene<=int(Mode::Starry);scene++) {
+    for(int scene=0;scene<=int(Mode::Sunrise);scene++) {
         [self change:[_status.menu itemWithTag:10+scene]];
         if(int(_mode)!=scene || [_status.menu itemWithTag:10+scene].state!=NSControlStateValueOn) _testFailures++;
     }
@@ -443,7 +459,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)endTest {
     Canvas *view=(Canvas *)_windows.firstObject.contentView;
-    NSLog(@"Orbit, Wings, Code Rain, Kanagawa and Starry, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
+    NSLog(@"Orbit, Wings, Code Rain, Kanagawa, Starry and Sunrise, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
           (unsigned long)view.renderer.draws,_testFailures);
     if(_testFailures) exit(3);
     [self quit:nil];

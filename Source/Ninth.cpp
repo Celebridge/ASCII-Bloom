@@ -35,7 +35,13 @@ void glow(Glyph &g,float v,int salt){
     float f=k/22.f;
     write(g,soft[(salt+k)%8],pack(ink+(light-ink)*f),pack(back+(rgb(0xdc6b20)-back)*(.45f*f)));
 }
-void carve(std::vector<Glyph> &dst,int col,int row,int split,int i,int j,char ch,int ink,int paper){
+struct Overlay {
+    Glyph *out;
+    size_t count=cols*rows;
+    Glyph& operator[](size_t i){return out[i];}
+    void push_back(Glyph g){assert(count<cols*rows+windowExtra);out[count++]=g;}
+};
+void carve(Overlay &dst,int col,int row,int split,int i,int j,char ch,int ink,int paper){
     int id=row*cols+col;
     const auto src=dst[id].position;
     // The upper left subdivision takes the original slot. Recover its
@@ -50,7 +56,7 @@ void carve(std::vector<Glyph> &dst,int col,int row,int split,int i,int j,char ch
 // Only substitute character indices. Each letter, space and punctuation
 // mark inherits its cell's two pigments, position and font size. Leave the
 // print untouched in the gaps, including the spaces between the four lines.
-void inscription(std::vector<Glyph>& cells,float lit){
+void inscription(Overlay& cells,float lit){
     if(lit<=0)return;
     static_assert(std::size(inscriptionData::story)==std::size(inscriptionData::sites));
     for(size_t k=0;k<std::size(inscriptionData::sites);++k){
@@ -65,10 +71,10 @@ void inscription(std::vector<Glyph>& cells,float lit){
         }
     }
 }
-void window(std::vector<Glyph> &buf,const std::vector<Glyph> &raw,float lit){
-    constexpr int xo=264,yo=173;
+void window(Overlay &buf,const std::vector<Glyph> &raw,float lit){
+    constexpr int xo=windowCol,yo=windowRow;
     constexpr const char *shutters[]={"'----..----'","|.::..:...:|","|..:....:..|","|.:..::..:.|","|:..:....:.|","'=========='"};
-    for(int y=0;y<6;++y)for(int x=0;x<12;++x){
+    for(int y=0;y<windowRows*2;++y)for(int x=0;x<windowCols*2;++x){
         int i=xo+x/2,j=yo+y/2,seed=hash(x+23,y+17);
         bool side=x==0||x==11,rail=y==0||y==5;
         bool letters=(y==1||y==3)&&!side;
@@ -98,7 +104,7 @@ void window(std::vector<Glyph> &buf,const std::vector<Glyph> &raw,float lit){
 }
 // A tiny articulated butterfly. Each half folds about the thorax. The two
 // lobes, dark veins, eyespots and antennae are sampled on the original grid.
-void moth(std::vector<Glyph> &dst,Phase phase,Pose a){
+void moth(Overlay &dst,Phase phase,Pose a){
     if(a.flight<=0)return;
     float theta=a.yaw;
     float s=sinf(theta),c=cosf(theta);
@@ -153,7 +159,7 @@ void moth(std::vector<Glyph> &dst,Phase phase,Pose a){
     for(int j=std::max(0,cy-10);j<=std::min(rows-1,cy+10);j++)
         for(int i=std::max(0,cx-16);i<=std::min(cols-1,cx+16);i++)paintWing(dst[j*cols+i]);
     // Only the window has a finer grid. Sample its subcells on takeoff.
-    if(cy>=156)for(size_t n=rows*cols;n<dst.size();++n)paintWing(dst[n]);
+    if(cy>=156)for(size_t n=rows*cols;n<dst.count;++n)paintWing(dst[n]);
     // A few brief specks of light on the wake, drawn with punctuation.
     if(scale>.4f && a.rest<.25f) for(int k=0;k<7;k++){
         float age=phase.age*1.67f+k/11.f;age-=floorf(age);
@@ -172,20 +178,26 @@ void moth(std::vector<Glyph> &dst,Phase phase,Pose a){
 #include "Travel.inc"
 const std::vector<Glyph>& Layer::draw(const std::vector<Glyph>& field,Phase p){
     if(field.size()!=size_t(cols*rows))return field;
-    constexpr size_t extra=6*3*(2*2-1);
-    if(work.capacity()<field.size()+extra)work.reserve(field.size()+extra);
-    work.assign(field.begin(),field.end());
+    work.resize(field.size()+windowExtra);
+    compose(work.data(),field,p);
+    return work;
+}
+// Write the sky once, directly into the current in-flight Metal buffer.
+void Layer::compose(Glyph *out,const std::vector<Glyph>& field,Phase p){
+    assert(field.size()==cols*rows);
+    std::memcpy(out,field.data(),field.size()*sizeof(Glyph));
+    Overlay work{out};
     auto a=pose(p);
     if(a.light>0){
         for(int j=171;j<=180;++j)for(int i=259;i<=274;++i){
-            if(j==171||(i>=264&&i<=269&&j>=173&&j<=175))continue;
+            if(j==171||(i>=windowCol && i<windowCol+windowCols && j>=windowRow && j<windowRow+windowRows))continue;
             float d=sq((i-home.x)/5.0f)+sq((j-home.y)/2.84f);
             glow(work[j*cols+i],.33f*a.light*expf(-d),hash(i,j));
         }
     }
     inscription(work,a.light);
     window(work,field,a.light);
+    assert(work.count==cols*rows+windowExtra);
     moth(work,p,a);
-    return work;
 }
 }

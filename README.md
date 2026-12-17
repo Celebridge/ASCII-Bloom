@@ -24,11 +24,11 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The download is for **Apple silicon**. We tested all three native scenes on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. Both paintings passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All four native scenes have passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use Orbit, The Great Wave or The Starry Night on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use Orbit, The Great Wave, Impression, Sunrise or The Starry Night on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
@@ -38,13 +38,17 @@ On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. 
 
 The flight uses the 575 × 202 grid. Other grid sizes keep the original animated painting.
 
-## Five scenes
+## Six scenes
+
+**[Impression, Sunrise](Docs/Sunrise.md)** brings Monet’s harbour to life. Watch the oar disturb the reflection of the sun as the boats drift through the mist. The public build uses no location data.
+
+![Sunlight on the rippling harbour](Preview/Sunrise.gif)
 
 **[The Starry Night](Docs/Starry.md)** follows Van Gogh’s brushwork in two curling currents of light. The crescent stays still as the cypress tips sway and eight small groups of windows flicker. On wide screens, the central composition comes from the original scan. AI-generated extensions continue the sky and landscape at both sides. [Artwork and source](ARTWORKS.md)
 
 **[The Great Wave](Docs/Kanagawa.md)** translates Hokusai’s woodblock print into a fixed grid of ASCII characters. Light travels along the ink lines beneath the boats. Adjust the crest motion from 0% to 100% without changing the currents. The default is 25%. [Artwork and source](ARTWORKS.md)
 
-**Orbit** follows light rays through a simplified model of a non-rotating black hole. The same clock drives the native wallpaper and screen saver. The disk brightens in idle mode, leaves room for the system clock and login controls, and sends a ripple outward on wake. macOS handles authentication.
+**Orbit** uses a 720 × 252 grid on a 16:9 display. Try 0.5× and watch the outer edge of the wider disk. The renderer follows light rays through a simplified model of a non-rotating black hole. The same clock drives the native wallpaper and screen saver. The disk brightens in idle mode, leaves room for the system clock and login controls, and sends a ripple outward on wake. macOS handles authentication.
 
 | Wings | Code Rain |
 | --- | --- |

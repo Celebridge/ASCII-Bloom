@@ -3,6 +3,12 @@
 #include "Scene.hpp"
 
 struct Settings { float width, mode, brightness, spare; };
+// Keep the scalar layout in sync with Grid in Ink.metal.
+struct Grid {
+    uint32_t columns, rows, windowX, windowY, windowW, windowH;
+    float mip, detailMip, pitch;
+};
+static_assert(sizeof(Grid)==36);
 
 static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue) {
     constexpr int cell=64, width=cell*16, height=cell*6;
@@ -39,10 +45,12 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 @implementation Renderer {
     Scene _scene;
     ninth::Layer _lamp;
+    harbour::Site _site;
+    bool _solarClock;
     id<MTLCommandQueue> _queue;
     id<MTLDevice> _device;
     id<MTLTexture> _atlas;
-    id<MTLRenderPipelineState> _back, _type;
+    id<MTLRenderPipelineState> _back, _type, _grid, _waveGrid;
     id<MTLBuffer> _buffers[3];
     dispatch_semaphore_t _freeFrames;
     NSUInteger _draws;
@@ -56,6 +64,20 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     NSString *night=[path isEqual:@"Source/Ink.metal"] ? @"Assets/Starry/StarryNight.jpg" :
         [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"StarryNight.jpg"];
     _scene.setStarrySource(night.fileSystemRepresentation);
+    NSString *morning=[path isEqual:@"Source/Ink.metal"] ? @"Assets/Sunrise/Impression.jpg" :
+        [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Impression.jpg"];
+    _scene.setSunriseSource(morning.fileSystemRepresentation);
+    _morning=harbour::Morning{}; _sunriseEV=harbour::exposureEV;
+    // A site is an optional, local build input. Offline exports use explicit
+    // times, and never accidentally capture a visit because of today's date.
+    if(![path isEqual:@"Source/Ink.metal"]){
+        NSString *file=[[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"SunriseSite.plist"];
+        NSDictionary *site=[NSDictionary dictionaryWithContentsOfURL:[NSURL fileURLWithPath:file] error:nil];
+        if([site[@"latitude"] isKindOfClass:NSNumber.class] && [site[@"longitude"] isKindOfClass:NSNumber.class]){
+            _site={ [site[@"latitude"] doubleValue], [site[@"longitude"] doubleValue] };
+            _solarClock=true;
+        }
+    }
     if (!_device) { NSLog(@"No Metal device"); return nil; }
     _queue=[_device newCommandQueue];
     _freeFrames=dispatch_semaphore_create(3);
@@ -80,26 +102,57 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     color.destinationAlphaBlendFactor=MTLBlendFactorOne;
     _type=[device newRenderPipelineStateWithDescriptor:pipeline error:&error];
     if (!_type) { NSLog(@"%@",error); return nil; }
+    // Keep the existing renderer for irregular scenes and older shader bundles.
+    id<MTLFunction> direct=[lib newFunctionWithName:@"gridLetter"];
+    if(direct) {
+        color.blendingEnabled=NO;
+        pipeline.vertexFunction=[lib newFunctionWithName:@"background"];
+        pipeline.fragmentFunction=direct;
+        _grid=[device newRenderPipelineStateWithDescriptor:pipeline error:&error];
+        id<MTLFunction> wave=[lib newFunctionWithName:@"waveLetter"];
+        if(wave){
+            pipeline.fragmentFunction=wave;
+            _waveGrid=[device newRenderPipelineStateWithDescriptor:pipeline error:&error];
+        }
+        if(!_grid) NSLog(@"Fixed grid unavailable, using rectangles: %@",error);
+    }
     _atlas=makeAtlas(device,_queue);
     if (!_atlas) return nil;
     return self;
 }
+- (void)setWideDisc:(BOOL)on { _scene.setWideDisc(on); }
+- (void)setOrbitDensity:(int)columns { _scene.setOrbitDensity(columns); }
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     Settings settings={1080.f*target.width/target.height,float(mode),brightness,0.f};
+    if(mode==Mode::BlackHole) settings.spare=_scene.shadow(settings.width);
     if(mode==Mode::Kanagawa) _scene.setWavePercent(int(_wavePercent));
-    const auto &unlit=_scene.draw(settings.width,time,mode,_atmosphere);
+    if(mode==Mode::Sunrise) {
+        // Convert stops to a display gain. Reserve headroom at the bright preset.
+        float gain=brightness>1?1+(brightness-1)*.36f:brightness;
+        settings.brightness=gain*exp2f(std::clamp(_sunriseEV,-1.f,1.f)/2.2f);
+    }
+    auto moment=_morning;
+    if(mode==Mode::Sunrise && _solarClock){
+        double stamp=NSDate.date.timeIntervalSince1970;
+        moment=harbour::visit(stamp-harbour::sunrise(_site,stamp));
+    }
+    if(mode==Mode::Sunrise)moment.mist=_atmosphere.quiet*.52f;
+    const auto &unlit=_scene.draw(settings.width,time,mode,_atmosphere,moment);
+    if(mode==Mode::Sunrise)settings.spare=float(_scene.sunriseColumns());
     auto current=_visitor;
     current.sky=time;
-    const auto &letters=mode==Mode::Starry?_lamp.draw(unlit,current):unlit;
-    if(letters.empty()){ dispatch_semaphore_signal(_freeFrames); return NO; }
-    size_t bytes=letters.size()*sizeof(Glyph);
+    const bool starry=mode==Mode::Starry && unlit.size()==ninth::cols*ninth::rows;
+    size_t count=unlit.size()+(starry?ninth::windowExtra:0);
+    if(unlit.empty()){ dispatch_semaphore_signal(_freeFrames); return NO; }
+    size_t bytes=count*sizeof(Glyph);
     NSUInteger index=_draws%3;
     if (_buffers[index].length<bytes)
         _buffers[index]=[_device newBufferWithLength:bytes+65536 options:MTLResourceStorageModeShared];
     if (!_buffers[index]) { dispatch_semaphore_signal(_freeFrames); return NO; }
-    memcpy(_buffers[index].contents,letters.data(),bytes);
+    if(starry)_lamp.compose(static_cast<Glyph *>(_buffers[index].contents),unlit,current);
+    else memcpy(_buffers[index].contents,unlit.data(),bytes);
     MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture=target;
     pass.colorAttachments[0].loadAction=MTLLoadActionDontCare;
@@ -109,12 +162,38 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if (!enc) { dispatch_semaphore_signal(_freeFrames); return NO; }
     [enc setVertexBytes:&settings length:sizeof(settings) atIndex:0];
     [enc setFragmentBytes:&settings length:sizeof(settings) atIndex:0];
-    [enc setRenderPipelineState:_back];
-    [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    [enc setRenderPipelineState:_type];
-    [enc setVertexBuffer:_buffers[index] offset:0 atIndex:1];
     [enc setFragmentTexture:_atlas atIndex:0];
-    [enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:letters.size()];
+    constexpr size_t cells=ninth::cols*ninth::rows;
+    const bool sunrise=mode==Mode::Sunrise && count==cells && _scene.sunriseColumns()==ninth::cols;
+    auto plate=_scene.waveLayout();
+    bool wave=mode==Mode::Kanagawa && plate.cols && count==plate.cols*plate.rows+3*plate.w*plate.h;
+    bool direct=(wave?_waveGrid:_grid) && target.width*9==target.height*16 && (starry || sunrise || wave);
+#ifdef BLOOM_GRID_TEST
+    direct=direct && !_forceRectangles;
+    _usedGrid=direct;
+#endif
+    if(direct) {
+        // Neighbouring pixels may address different glyphs, so hardware
+        // derivatives cannot select the mip level across a cell boundary.
+        float samples=64.f*ninth::rows/target.height;
+        Grid grid={ninth::cols,ninth::rows,ninth::windowCol,ninth::windowRow,
+            starry?unsigned(ninth::windowCols):0u,starry?unsigned(ninth::windowRows):0u,
+            log2f(samples/1.78f),log2f(2.f*samples/1.52f),1080.f/ninth::rows};
+        if(wave){
+            float lod=log2f(64.f*1080.f/(target.height*plate.pitch*1.78f));
+            grid={plate.cols,plate.rows,plate.x,plate.y,plate.w,plate.h,lod,lod+1,plate.pitch};
+        }
+        [enc setRenderPipelineState:wave?_waveGrid:_grid];
+        [enc setFragmentBuffer:_buffers[index] offset:0 atIndex:1];
+        [enc setFragmentBytes:&grid length:sizeof(grid) atIndex:2];
+        [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    } else {
+        [enc setRenderPipelineState:_back];
+        [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        [enc setRenderPipelineState:_type];
+        [enc setVertexBuffer:_buffers[index] offset:0 atIndex:1];
+        [enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:count];
+    }
     [enc endEncoding];
     if(drawable) [cmd presentDrawable:drawable];
     dispatch_semaphore_t sem=_freeFrames;

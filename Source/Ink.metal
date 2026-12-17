@@ -15,11 +15,12 @@ vertex Canvas background(uint i [[vertex_id]]) {
     return {float4(p*float2(2,-2)+float2(-1,1),0,1),p};
 }
 fragment half4 wash(Canvas in [[stage_in]], constant Settings &s [[buffer(0)]]) {
+    if(s.mode>4.5)return half4(.44h,.58h,.65h,1);
     if(s.mode>3.5)return half4(.027h,.055h,.12h,1);
     if(s.mode>2.5)return half4(.945h,.875h,.737h,1);
     if(s.mode>1.5) {
         // Fixed paper colour and stationary shadow. No animated texture.
-        float radius=min(193.f,s.width*.245f);
+        float radius=s.spare>0?s.spare:min(193.f,s.width*.245f);
         float2 p=(in.uv-float2(.5f,.5f))*float2(s.width,1080.f)+float2(0,8);
         float shadow=smoothstep(1.0f,1.57f,length(p)/radius);
         return half4(half3(mix(float3(5),float3(34,33,31),shadow)/255.f),1);
@@ -40,23 +41,34 @@ vertex Pixel glyphVertex(uint vert [[vertex_id]],uint instance [[instance_id]],
     float2 local = uv-.5;
     float2 size=s.mode>2.5?float2(.625,1.):float2(1.6);
     float2 p = a.position.xy+local*a.position.z*size;
+    if(s.mode>4.5){
+        // Adjacent quads must derive a common edge from identical operands.
+        // Adding two half pitches to separate centres can miss a pixel column.
+        uint columns=uint(s.spare);
+        float2 corner=float2(int(instance%columns)-int(columns/2),instance/columns)+uv;
+        p=float2(s.width*.5f,0.f)+(corner-float2(.5f,0.f))*(a.position.z*size);
+    }
     if(s.mode>2.5) uv=.5+local*size/((s.mode>3.5 && a.position.z<4.f)?1.52f:1.78f);
     float2 clip = p/float2(s.width,1080)*float2(2,-2)+float2(-1,1);
     float2 atlas = (float2(idx%16,idx/16)+uv)/float2(16,6);
+    if(s.mode==2.f && idx==0)clip=float2(-2.f);
     return {float4(clip,0,1),atlas,local,float4(a.ink.rgb*s.brightness,a.ink.a)};
 }
-fragment half4 letter(Pixel in [[stage_in]],texture2d<half> atlas [[texture(0)]],
-                      constant Settings &s [[buffer(0)]]) {
-    constexpr sampler linearSampler(filter::linear,mip_filter::linear,address::clamp_to_edge);
-    half alpha=atlas.sample(linearSampler,in.uv).r;
-    if(s.mode>3.5){
-        // The CPU sends an ASCII index and a discrete two-ink recipe. Pack
-        // the cell ground as RGB888, which fits exactly in a float.
-        uint packed=uint(in.ink.a);
-        float3 base=float3((packed>>16)&255,(packed>>8)&255,packed&255)/255.f;
-        return half4(half3(mix(base*s.brightness,in.ink.rgb,float(alpha))),1);
+inline half4 paintLetter(float4 ink, half alpha, constant Settings &s) {
+    // The CPU sends an ASCII index and a discrete two-ink recipe. Pack
+    // the cell ground as RGB888, which fits exactly in a float.
+    uint packed=uint(ink.a);
+    float3 base=float3((packed>>16)&255,(packed>>8)&255,packed&255)/255.f;
+    float3 c=mix(base*s.brightness,ink.rgb,float(alpha));
+    if(s.mode>4.5){
+        // Gentle shoulder on highlights. Keep the sun and the foam in gamut.
+        float3 d=max(c-.84f,0.f);
+        c=min(c,.84f)+d/(1.f+3.6f*d);
     }
-    if(s.mode>2.5){
+    return half4(half3(c),1);
+}
+
+inline half4 waveInk(float4 pigment,half alpha,constant Settings &s){
         // Discrete pairs of pigment and paper. Each glyph occupies exactly
         // one fixed cell. The source print is never a background layer.
         constexpr float3 grounds[]={
@@ -65,11 +77,70 @@ fragment half4 letter(Pixel in [[stage_in]],texture2d<half> atlas [[texture(0)]]
             float3(125,177,185),float3(63,127,162),float3(25,87,139),float3(26,61,106),
             float3(55,87,115),float3(114,153,165),float3(244,220,171),float3(247,231,201),
             float3(250,238,213),float3(215,197,167)};
-        float3 paper=grounds[uint(in.ink.a)]/255.;
-        float3 ink=in.ink.rgb/s.brightness;
+        float3 paper=grounds[uint(pigment.a)]/255.;
+        float3 ink=pigment.rgb/s.brightness;
         float3 print=mix(paper,ink,float(alpha));
         return half4(half3(clamp(print*s.brightness,0.f,1.f)),1);
     }
+struct Grid {
+    uint columns, rows, windowX, windowY, windowW, windowH;
+    float mip, detailMip, pitch;
+};
+
+// Each pixel in an opaque, regular painting has exactly one owner. Locate
+// that cell and sample its character in a single full-screen triangle.
+template<bool wave>
+inline half4 drawGrid(Canvas in, texture2d<half> atlas, constant Settings &s,
+                      device const Glyph *cells, constant Grid &grid) {
+    float2 extent=float2(grid.columns,grid.rows);
+    float2 v=(in.uv-.5f)*float2(s.width/(1080.f*.625f),1.f)*(wave?1080.f/grid.pitch:float(grid.rows))+extent*.5f;
+    // Match the rasterizer's top-left ownership of shared edges, including
+    // edges that snap to a pixel centre at 1/256 pixel coverage precision.
+    float2 hit=v+float2(dfdx(v.x),dfdy(v.y))*(.5f/256.f);
+    uint2 cell=uint2(clamp(hit,0.f,extent-1.f));
+    uint index=cell.y*grid.columns+cell.x;
+    uint2 offset=cell-uint2(grid.windowX,grid.windowY);
+    bool fine=offset.x<grid.windowW && offset.y<grid.windowH;
+    if(fine && !wave){
+        // Each upper subrow appends only right halves, each lower one both.
+        uint2 sub=uint2(clamp((hit-float2(cell))*2.f,0.f,1.f));
+        uint row=grid.columns*grid.rows+offset.y*(3*grid.windowW);
+        if(sub.y)index=row+grid.windowW+2*offset.x+sub.x;
+        else if(sub.x)index=row+offset.x;
+    }
+    if(fine && wave){
+        uint2 sub=uint2(clamp((hit-float2(cell))*2.f,0.f,1.f));
+        uint n=2*sub.y+sub.x;
+        index=n ? grid.columns*grid.rows+3*(offset.y*grid.windowW+offset.x)+n-1 : cell.y*grid.columns+cell.x;
+    }
+    Glyph a=cells[index];
+    uint symbol=uint(a.position.w);
+    float2 p=in.uv*float2(s.width,1080.f);
+    float2 uv=.5f+(p-a.position.xy)/(a.position.z*(fine && !wave?1.52f:1.78f));
+    float2 lookup=(float2(symbol%16,symbol/16)+uv)/float2(16,6);
+    constexpr sampler linearSampler(filter::linear,mip_filter::linear,address::clamp_to_edge);
+    half alpha=atlas.sample(linearSampler,lookup,level(fine?grid.detailMip:grid.mip)).r;
+    if(wave)return waveInk(float4(a.ink.rgb*s.brightness,a.ink.a),alpha,s);
+    return paintLetter(float4(a.ink.rgb*s.brightness,a.ink.a),alpha,s);
+}
+
+fragment half4 gridLetter(Canvas in [[stage_in]], texture2d<half> atlas [[texture(0)]],
+                          constant Settings &s [[buffer(0)]], device const Glyph *cells [[buffer(1)]],
+                          constant Grid &grid [[buffer(2)]]) {
+    return drawGrid<false>(in,atlas,s,cells,grid);
+}
+fragment half4 waveLetter(Canvas in [[stage_in]], texture2d<half> atlas [[texture(0)]],
+                          constant Settings &s [[buffer(0)]], device const Glyph *cells [[buffer(1)]],
+                          constant Grid &grid [[buffer(2)]]) {
+    return drawGrid<true>(in,atlas,s,cells,grid);
+}
+
+fragment half4 letter(Pixel in [[stage_in]],texture2d<half> atlas [[texture(0)]],
+                      constant Settings &s [[buffer(0)]]) {
+    constexpr sampler linearSampler(filter::linear,mip_filter::linear,address::clamp_to_edge);
+    half alpha=atlas.sample(linearSampler,in.uv).r;
+    if(s.mode>3.5)return paintLetter(in.ink,alpha,s);
+    if(s.mode>2.5)return waveInk(in.ink,alpha,s);
     // The terminal uses neutral ink over warm paper. Earlier scenes use
     // additive light (zero source alpha with premultiplied colour).
     if(s.mode>1.5) return half4(half3(in.ink.rgb)*alpha,alpha);

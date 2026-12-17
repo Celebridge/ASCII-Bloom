@@ -91,10 +91,12 @@ static Playback transport;
 // Only the system surface drives the flight. Remote snapshots and a fresh
 // layer after lock/unlock share the same timeline. Picker previews are inert.
 static ninth::Passage visitor;
+static lens::Flight orbitFlight;
 static double renderSpeed=1;
 static double lastNotice=-100;
 static bool notified=false;
 static void notifyFlight(bool lock,double now){
+    orbitFlight.present(lock,now);
     if(visitor.locked()==lock)return;
     visitor.present(lock?Stage::Locked:Stage::Desktop,now);
     os_log(journal,"Starry transition lock=%d",lock);
@@ -114,12 +116,14 @@ static const double interval=1./24;
 - (instancetype)initWithRequest:(NSDictionary *)info;
 - (void)apply:(NSDictionary *)info;
 - (void)draw;
+- (void)drawOnTick:(double)now;
 - (id)snapshot;
 - (id)remote;
 @end
 @implementation OrbitSurface {
     const SceneSpec *_scene;
     Playback _mood;
+    ninth::Cadence _cadence;
     double _last;
 }
 - (instancetype)initWithRequest:(NSDictionary *)info {
@@ -174,12 +178,15 @@ static const double interval=1./24;
     }
     double now=CACurrentMediaTime();
     _mood.present(stage,now);
-    if(!_preview && !_suspended && _scene->mode==Mode::Starry && now-lastNotice>1.0 && info[@"presentationMode"]){
+    if(!_preview && !_suspended && (_scene->mode==Mode::Starry || _scene->mode==Mode::BlackHole) && now-lastNotice>1.0 && info[@"presentationMode"]){
         if([_mode isEqual:@"locked"])notifyFlight(true,now);
         else if([_mode isEqual:@"default"] && !(notified&&locked))notifyFlight(false,now);
     }
-    if(_mood.activity(_suspended,!_preview && (stage==Stage::Locked || locked),now))
+    if(_mood.activity(_suspended,!_preview && (stage==Stage::Locked || locked),now)){
+        _cadence.wake(now);
+        orbitFlight.wake(now);
         os_log(journal,"resuming on lock screen, wake envelope armed");
+    }
 }
 - (id)remote {
     uint32_t value=[_context contextId];
@@ -197,9 +204,20 @@ static const double interval=1./24;
             os_log(journal,"Starry preview=%d trip=%.3f returning=%d",_preview,event.trip,event.returning);
     }
     frame.look=_mood.frame(now).look;
+    if(!_preview && _scene->mode==Mode::BlackHole)frame.look.trip=orbitFlight.frame(now);
     return frame;
 }
-- (void)wake { _mood.wake(CACurrentMediaTime()); }
+- (void)wake {
+    double now=CACurrentMediaTime();
+    _mood.wake(now);
+    if(!_preview)orbitFlight.wake(now);
+    _cadence.wake(now);
+}
+- (void)drawOnTick:(double)now {
+    bool desktop=!_preview && !locked && [_mode isEqual:@"default"];
+    bool active=_scene->mode==Mode::BlackHole && orbitFlight.frame(now).light>0;
+    if(_cadence.due(now,_scene->mode,renderSpeed,desktop,visitor,active))[self draw];
+}
 - (void)draw {
     if(asleep || (_preview && _last>0 && CACurrentMediaTime()-_last<.1)) return;
     auto frame=[self sample];
@@ -238,7 +256,8 @@ static void reschedule() {
     if(ticker) return;
     ticker=[NSTimer timerWithTimeInterval:interval repeats:YES block:^(NSTimer *){
         @autoreleasepool {
-            for(OrbitSurface *s in slots.allValues) if(!s.suspended) [s draw];
+            double now=CACurrentMediaTime();
+            for(OrbitSurface *s in slots.allValues) if(!s.suspended) [s drawOnTick:now];
         }
     }];
     ticker.tolerance=.003;
@@ -450,7 +469,7 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=3)return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=4)return 5;
     [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
     if(![s snapshot])return 7;
     [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
@@ -463,8 +482,12 @@ int BloomProbe(id catalog) {
     auto roost=visitor.frame(now+ninth::inbound+40);
     if(flight.returning || flight.trip<=0 || flight.trip>=1 || roost.trip!=1 || ninth::pose(roost).light!=1)return 11;
     NSLog(@"Lock, window extinction, unlock and cypress landing verified on provider clock");
+    [s apply:@{@"scene":@"sunrise",@"presentationMode":@"locked"}];
+    if(![s snapshot])return 12;
+    [s apply:@{@"scene":@"sunrise",@"presentationMode":@"default"}];
+    if(![s snapshot])return 13;
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"Three picker entries and Orbit / Kanagawa / Starry / Orbit snapshot sequence OK");
+    NSLog(@"Four picker entries and Orbit / Kanagawa / Starry / Sunrise / Orbit snapshot sequence OK");
     return 0;
 }

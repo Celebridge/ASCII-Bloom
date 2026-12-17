@@ -42,16 +42,15 @@ public:
     bool perched(double now) const {return !back && advance(now)>=1.f;}
 };
 
-// Keep a 24 Hz opportunity for immediate transitions. While the half-speed
-// desktop is quiet, skip work before asking Metal for another display drawable.
+// Only quiet half-speed paintings skip a draw. Orbit advances one 1/48 s
+// sample per 24 Hz tick at half speed, including between butterfly visits.
 // The animation uses its own absolute clock, so skipping never slows a trip.
 class Cadence {
     double next=-1, fullUntil=-1;
 public:
     void wake(double now){ next=-1; fullUntil=now+2.5; }
-    bool due(double now,Mode mode,double speed,bool desktop,const Passage &visitor,bool active=false){
-        bool slow=isPainting(mode) || mode==Mode::BlackHole;
-        if(!slow || active || speed!=.5 || !desktop || now<fullUntil ||
+    bool due(double now,Mode mode,double speed,bool desktop,const Passage &visitor){
+        if(!isPainting(mode) || speed!=.5 || !desktop || now<fullUntil ||
            (mode==Mode::Starry && !visitor.perched(now))){
             next=-1;
             return true;

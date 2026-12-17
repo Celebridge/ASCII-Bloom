@@ -215,8 +215,7 @@ static const double interval=1./24;
 }
 - (void)drawOnTick:(double)now {
     bool desktop=!_preview && !locked && [_mode isEqual:@"default"];
-    bool active=_scene->mode==Mode::BlackHole && orbitFlight.frame(now).light>0;
-    if(_cadence.due(now,_scene->mode,renderSpeed,desktop,visitor,active))[self draw];
+    if(_cadence.due(now,_scene->mode,renderSpeed,desktop,visitor))[self draw];
 }
 - (void)draw {
     if(asleep || (_preview && _last>0 && CACurrentMediaTime()-_last<.1)) return;
@@ -266,6 +265,13 @@ static void reschedule() {
 static void beginObserving() {
     if(observations) return;
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
+    // A new lock-screen host may start before the controller replies.
+    // Keep the last playing speed, never a temporary pause.
+    double saved=[defaults doubleForKey:@"playbackRate"];
+    if(saved==.5 || saved==1 || saved==1.5){
+        renderSpeed=saved;
+        transport.rate(CACurrentMediaTime(),saved);
+    }
     if([defaults objectForKey:@"wavePercent"])
         wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
@@ -302,6 +308,8 @@ static void beginObserving() {
             wavePercent=strength;
             [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
         }
+        if(rate>0 && [defaults doubleForKey:@"playbackRate"]!=rate)
+            [defaults setDouble:rate forKey:@"playbackRate"];
         light=lum; renderSpeed=rate; paused=rate==0;
         os_log(journal,"playback rate=%.2f, wave=%d, paused=%d",rate,wavePercent,paused);
         if(paused && fabs(base-waveKeySecond)<.001) os_log(journal,"reference shutter at 10 seconds");

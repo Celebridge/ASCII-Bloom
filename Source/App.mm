@@ -379,8 +379,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     double now=CACurrentMediaTime();
     _elapsed+=std::clamp(now-_lastTick,0.,.15)*speeds[_speed];
     _lastTick=now;
-    bool active=_mode==Mode::BlackHole && _flight.frame(now).light>0;
-    if(_cadence.due(now,_mode,speeds[_speed],!_visitor.locked(),_visitor,active))
+    if(_cadence.due(now,_mode,speeds[_speed],!_visitor.locked(),_visitor))
         [self paint:NO];
 }
 - (void)refresh {

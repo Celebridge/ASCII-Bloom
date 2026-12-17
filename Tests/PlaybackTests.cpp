@@ -20,12 +20,21 @@ static void checkCadence(){
     assert(count(0,240,scene,1,true)==240);
     assert(count(0,240,scene,1.5,true)==240);
     assert(count(0,240,scene,.5,false)==240);
-    for(auto mode:{Mode::Sunrise,Mode::Kanagawa,Mode::BlackHole}){
+    for(auto mode:{Mode::Sunrise,Mode::Kanagawa}){
         assert(count(0,240,mode,.5,true)==120);
         assert(count(0,240,mode,1,true)==240);
         assert(count(0,240,mode,.5,false)==240);
-        ninth::Cadence active;
-        for(int i=0;i<240;i++)assert(active.due(i/24.,mode,.5,true,visitor,true));
+    }
+    for(bool desktop:{true,false})for(double speed:{.5,1.,1.5}){
+        ninth::Cadence orbit;
+        Playback clock;
+        clock.sync(0,0,speed);
+        for(int i=0;i<=768;i++){
+            double now=i/24.;
+            assert(orbit.due(now,Mode::BlackHole,speed,desktop,visitor));
+            int expected=(i*int(2*speed))%orbitTicks;
+            assert(clock.frame(now).seconds==float(expected)/orbitTicksPerSecond);
+        }
     }
     for(auto mode:{Mode::Butterfly,Mode::Rain})
         assert(count(0,240,mode,.5,true)==240);
@@ -44,7 +53,7 @@ static void checkCadence(){
     assert(!clock.due(72.54,scene,.5,true,visitor));
     assert(clock.due(130,scene,.5,true,visitor));
     assert(!clock.due(130.04,scene,.5,true,visitor));
-    puts("Quiet half-speed desktop 12 Hz, motion, wake and other modes 24 Hz OK");
+    puts("Orbit 24 Hz at all speeds, 768 half-speed phases in 32 s, quiet half-speed paintings 12 Hz OK");
 }
 
 int main() {

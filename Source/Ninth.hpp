@@ -50,7 +50,7 @@ class Cadence {
 public:
     void wake(double now){ next=-1; fullUntil=now+2.5; }
     bool due(double now,Mode mode,double speed,bool desktop,const Passage &visitor){
-        if(!isPainting(mode) || speed!=.5 || !desktop || now<fullUntil ||
+        if(mode==Mode::Inkwell || !isPainting(mode) || speed!=.5 || !desktop || now<fullUntil ||
            (mode==Mode::Starry && !visitor.perched(now))){
             next=-1;
             return true;
@@ -63,10 +63,24 @@ public:
         return true;
     }
 };
+// Map the original 575 x 202 landmarks to the current centred text grid.
+// Keep the window 12 by 6 subcells so both inscriptions always fit.
+struct Layout {
+    int height,width,x,y;
+    float ratio;
+    explicit Layout(int n=rows):height(n),width(int(ceilf(1920.f/(.625f*(1080.f/n))))|1),
+        x(0),y(0),ratio(float(n)/rows){
+        x=column(windowCol+windowCols/2)-windowCols/2;
+        y=row(windowRow+windowRows/2)-windowRows/2;
+    }
+    int column(float i)const{return width/2+int(roundf((i-cols/2)*ratio));}
+    int row(float j)const{return int(roundf((j+.5f)*ratio-.5f));}
+    size_t count()const{return size_t(height)*width;}
+};
 class Layer {
     std::vector<Glyph> work;
 public:
-    void compose(Glyph *out,const std::vector<Glyph>& field,Phase p);
+    void compose(Glyph *out,const std::vector<Glyph>& field,Phase p,Layout layout=Layout());
     const std::vector<Glyph>& draw(const std::vector<Glyph>& field,Phase p);
 };
 }

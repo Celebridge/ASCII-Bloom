@@ -1,4 +1,5 @@
 #import "Renderer.h"
+#import <compression.h>
 #import <CoreText/CoreText.h>
 #include "Scene.hpp"
 
@@ -44,6 +45,17 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 
 @implementation Renderer {
     Scene _scene;
+    NSString *_inkRoot;
+    NSData *_pool;
+    id<MTLComputePipelineState> _poolCells, _surge;
+    id<MTLTexture> _surface[2],_tracers[2];
+    int _surgeStep;
+    unsigned _surgeWidth;
+    float _surgeCut,_surgeOrigin;
+    id<MTLRenderPipelineState> _poolPipeline;
+    id<MTLBuffer> _stroke;
+    id<MTLTexture> _flow[3], _cells;
+    std::vector<uint8_t> _field;
     ninth::Layer _lamp;
     harbour::Site _site;
     bool _solarClock;
@@ -116,16 +128,38 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         }
         if(!_grid) NSLog(@"Fixed grid unavailable, using rectangles: %@",error);
     }
+    _inkColumns=864;
+    _inkRoot=[path isEqual:@"Source/Ink.metal"]?@"Assets/Inkwell":[path stringByDeletingLastPathComponent];
+    id<MTLFunction> kernel=[lib newFunctionWithName:@"poolCells"];
+    if(kernel){
+        _surge=[device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"floodStep"] error:&error];
+        if(!_surge){ NSLog(@"%@",error);return nil; }
+        _poolCells=[device newComputePipelineStateWithFunction:kernel error:&error];
+        pipeline.fragmentFunction=[lib newFunctionWithName:@"poolLetter"];
+        _poolPipeline=[device newRenderPipelineStateWithDescriptor:pipeline error:&error];
+        if(!_poolCells||!_poolPipeline){ NSLog(@"%@",error);return nil; }
+    }
     _atlas=makeAtlas(device,_queue);
     if (!_atlas) return nil;
     return self;
 }
+#include "Inkwell.inc"
 - (void)setWideDisc:(BOOL)on { _scene.setWideDisc(on); }
+- (void)setDensity:(NSInteger)index forMode:(Mode)mode {
+    int level=std::clamp<int>(int(index),0,3);
+    if(mode==Mode::Inkwell)_inkColumns=576+144*level;
+    else _scene.density(mode,level);
+}
 - (void)setOrbitDensity:(int)columns { _scene.setOrbitDensity(columns); }
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     Settings settings={1080.f*target.width/target.height,float(mode),brightness,0.f};
+    if(mode==Mode::Inkwell){
+        BOOL ok=[self pool:target drawable:drawable time:time settings:settings];
+        if(!ok)dispatch_semaphore_signal(_freeFrames);
+        return ok;
+    }
     if(mode==Mode::BlackHole) settings.spare=_scene.shadow(settings.width);
     if(mode==Mode::Kanagawa) _scene.setWavePercent(int(_wavePercent));
     if(mode==Mode::Sunrise) {
@@ -143,7 +177,9 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if(mode==Mode::Sunrise)settings.spare=float(_scene.sunriseColumns());
     auto current=_visitor;
     current.sky=time;
-    const bool starry=mode==Mode::Starry && unlit.size()==ninth::cols*ninth::rows;
+    const ninth::Layout layout(_scene.rows(mode));
+    if(mode==Mode::Starry)settings.spare=1080.f/layout.height;
+    const bool starry=mode==Mode::Starry && unlit.size()==layout.count();
     size_t count=unlit.size()+(starry?ninth::windowExtra:0);
     if(unlit.empty()){ dispatch_semaphore_signal(_freeFrames); return NO; }
     size_t bytes=count*sizeof(Glyph);
@@ -151,7 +187,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if (_buffers[index].length<bytes)
         _buffers[index]=[_device newBufferWithLength:bytes+65536 options:MTLResourceStorageModeShared];
     if (!_buffers[index]) { dispatch_semaphore_signal(_freeFrames); return NO; }
-    if(starry)_lamp.compose(static_cast<Glyph *>(_buffers[index].contents),unlit,current);
+    if(starry)_lamp.compose(static_cast<Glyph *>(_buffers[index].contents),unlit,current,layout);
     else memcpy(_buffers[index].contents,unlit.data(),bytes);
     MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture=target;
@@ -163,8 +199,8 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     [enc setVertexBytes:&settings length:sizeof(settings) atIndex:0];
     [enc setFragmentBytes:&settings length:sizeof(settings) atIndex:0];
     [enc setFragmentTexture:_atlas atIndex:0];
-    constexpr size_t cells=ninth::cols*ninth::rows;
-    const bool sunrise=mode==Mode::Sunrise && count==cells && _scene.sunriseColumns()==ninth::cols;
+    const size_t cells=layout.count();
+    const bool sunrise=mode==Mode::Sunrise && count==cells && _scene.sunriseColumns()==layout.width;
     auto plate=_scene.waveLayout();
     bool wave=mode==Mode::Kanagawa && plate.cols && count==plate.cols*plate.rows+3*plate.w*plate.h;
     bool direct=(wave?_waveGrid:_grid) && target.width*9==target.height*16 && (starry || sunrise || wave);
@@ -175,10 +211,10 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if(direct) {
         // Neighbouring pixels may address different glyphs, so hardware
         // derivatives cannot select the mip level across a cell boundary.
-        float samples=64.f*ninth::rows/target.height;
-        Grid grid={ninth::cols,ninth::rows,ninth::windowCol,ninth::windowRow,
+        float samples=64.f*layout.height/target.height;
+        Grid grid={unsigned(layout.width),unsigned(layout.height),unsigned(layout.x),unsigned(layout.y),
             starry?unsigned(ninth::windowCols):0u,starry?unsigned(ninth::windowRows):0u,
-            log2f(samples/1.78f),log2f(2.f*samples/1.52f),1080.f/ninth::rows};
+            log2f(samples/1.78f),log2f(2.f*samples/1.52f),1080.f/layout.height};
         if(wave){
             float lod=log2f(64.f*1080.f/(target.height*plate.pitch*1.78f));
             grid={plate.cols,plate.rows,plate.x,plate.y,plate.w,plate.h,lod,lod+1,plate.pitch};

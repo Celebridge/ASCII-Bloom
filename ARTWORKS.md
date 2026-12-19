@@ -42,3 +42,11 @@ Claude Monet (1840–1926), *Impression, soleil levant*, 1872. Oil on canvas. Mu
 Wikimedia Commons identifies this reproduction with the Public Domain Mark. The ASCII palette, widescreen continuation, motion of the boats, morning mist and reflections are interpretations by ASCII Bloom. The MIT license covers the project code.
 
 取样底本是维基共享资源的原始文件。字符配色、宽屏两侧的延展、船只和晨雾的运动以及水面反光均为 ASCII Bloom 的演绎。
+
+## Mid-Autumn · 中秋帖
+
+The three columns of the Mid-Autumn scroll, traditionally attributed to Wang Xianzhi, are sampled from the [public-domain reproduction](https://commons.wikimedia.org/wiki/File:ZhongQiuTie.jpg). See the [Palace Museum record](https://www.dpm.org.cn/collection/handwriting/228204.html) for the text and the attribution of the surviving copy. The four grid tables contain coverage and timing data. The stroke sequence, timing, brush pressure and water simulation are interpretations by ASCII Bloom.
+
+《中秋帖》取样自传为王献之所书的故宫藏本。笔顺、提按和快慢按临写方式演绎，未复原历史书写过程。安装包仅含字符取样表与水波数据。
+
+Source JPEG SHA-256 `8f5d0e9f81b484574e3ca83ea85134d44df58a1bd3401bdec9a161e1a991f8b4`.

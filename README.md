@@ -2,7 +2,7 @@
   <img src="Preview/Icon.png" width="100" alt="ASCII Bloom pixel black hole">
 </p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">Watch the sky turn, the wave rise and light bend around a black hole. The characters stay in place.</p>
+<p align="center">Five animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>Download for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -14,7 +14,9 @@
 | --- | --- |
 | ![Two currents curl through Van Gogh’s night sky](Preview/Starry.gif) | ![Hokusai’s crest sways above three boats and Mount Fuji](Preview/Kanagawa.gif) |
 
-ASCII Bloom brings animated ASCII scenes to the Mac desktop and Lock Screen. Each painting returns to its original composition in ASCII at **61.8034%** of every loop. That’s exactly ten seconds at normal speed. Select **Print frame** to pause there.
+Choose a wallpaper in **ASCII Bloom** and set its **Density**. Each of the five scenes remembers its own setting. Try a sparse grid to see the characters or a finer one to bring out brushwork and ripples.
+
+In The Starry Night, The Great Wave and Impression, Sunrise, select **Print frame** to see the original composition at the golden ratio of the loop, ten seconds in at normal speed.
 
 ![Orbit, an animated monochrome black hole formed by changing ASCII glyphs](Preview/Orbit.gif)
 
@@ -24,11 +26,11 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All four native scenes have passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All five native scenes have passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use Orbit, The Great Wave, Impression, Sunrise or The Starry Night on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use any of the five wallpapers on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
@@ -36,9 +38,13 @@ The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave
 
 On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. Lock your Mac and watch the village for a few seconds. When you unlock it, follow the butterfly. She makes one wide spiral across the sky and settles on the cypress. There’s a smaller secret if you look closely.
 
-The flight uses the 575 × 202 grid. Other grid sizes keep the original animated painting.
+All four density settings support the flight on a 16:9 display.
 
-## Six scenes
+## Five scenes
+
+**[Mid-Autumn](Assets/Inkwell/README.md)** traces 22 characters in three columns, beginning on the right. Unlock to watch the brush push water aside. The finished scroll stays until you lock your Mac, when water rushes in from the lower right and carries the ink away. Select **Full scroll** to see the completed work.
+
+![Mid-Autumn calligraphy in ivory ASCII on charcoal](Preview/Inkwell.png)
 
 **[Impression, Sunrise](Docs/Sunrise.md)** brings Monet’s harbour to life. Watch the oar disturb the reflection of the sun as the boats drift through the mist. The public build uses no location data.
 
@@ -48,15 +54,11 @@ The flight uses the 575 × 202 grid. Other grid sizes keep the original animated
 
 **[The Great Wave](Docs/Kanagawa.md)** translates Hokusai’s woodblock print into a fixed grid of ASCII characters. Light travels along the ink lines beneath the boats. Adjust the crest motion from 0% to 100% without changing the currents. The default is 25%. [Artwork and source](ARTWORKS.md)
 
-**Orbit** uses a 720 × 252 grid on a 16:9 display. Try 0.5× and watch the outer edge of the wider disk. The renderer follows light rays through a simplified model of a non-rotating black hole. The same clock drives the native wallpaper and screen saver. The disk brightens in idle mode, leaves room for the system clock and login controls, and sends a ripple outward on wake. macOS handles authentication.
+**Orbit** defaults to a 720 × 252 grid on a 16:9 display. Try 0.5× and watch the outer edge of the wider disk. The renderer follows light rays through a simplified model of a non-rotating black hole. The same clock drives the native wallpaper and screen saver. The disk brightens in idle mode, leaves room for the system clock and login controls, and sends a ripple outward on wake. macOS handles authentication.
 
-| Wings | Code Rain |
-| --- | --- |
-| ![A butterfly made of cyan and violet code](Preview/Wings.png) | ![Columns of green ASCII text](Preview/Rain.png) |
-| Characters fold into a pair of moving wings. | Layers of green code fall at different speeds. |
+## Controls
 
-Wings and Code Rain are desktop-only. Selecting them leaves your system Lock Screen choice in place.
-
+- Orbit and Mid-Autumn show column presets. The three paintings offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
 - Change speed and brightness, pause, or enable **Open at login**. Login launch is opt-in.
 - Closing the controls keeps the app running. Quitting removes the desktop overlay. A wallpaper chosen in System Settings can keep running independently.
 - Rendering is local. The app does not need an account, network service, camera, screen recording or keystroke access. It reads the system wallpaper selection to avoid drawing twice.

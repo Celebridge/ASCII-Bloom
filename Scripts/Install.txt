@@ -3,7 +3,7 @@ ASCII Bloom    |    macOS · Apple silicon
 1. Drag ASCII Bloom to Applications and eject this disk image.
 2. Open ASCII Bloom from Applications. Use the Dock icon to reopen the controls.
 3. For the Lock Screen, open System Settings > Wallpaper > ASCII Bloom.
-   Choose one of the four scenes. Under Screen Saver
+   Choose one of the five scenes. Under Screen Saver
    choose Custom, then pick the same scene. The app controls change
    the desktop independently. On a 16:9 display, lock and unlock
    with The Starry Night selected in both places to see the butterfly.
@@ -15,7 +15,7 @@ settings enabled. The experimental wallpaper extension uses private macOS APIs.
 1. 将 ASCII Bloom 拖入 Applications，推出磁盘映像。
 2. 在「应用程序」里打开 ASCII Bloom。点程序坞图标可以重新打开控制窗口。
 3. 需要锁屏动画时，在「系统设置 → 墙纸 → ASCII Bloom」中选择
-   「黑洞」「神奈川冲浪里」「日出·印象」或「星月夜」，再到「屏幕保护程序 → 自定义」
+   「黑洞」「神奈川冲浪里」「日出·印象」「星月夜」或「中秋帖」，再到「屏幕保护程序 → 自定义」
    选择同一场景。在应用内切换场景只会切换桌面。
    用 16:9 显示器体验庄蝶时，请将墙纸和屏保都设为「星月夜」，再锁屏并解锁。
 

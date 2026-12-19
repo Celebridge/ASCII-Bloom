@@ -25,12 +25,15 @@ class Starry {
     std::vector<Glyph> frame;
     std::vector<Thread> threads;
     std::vector<Detail> tips, lamps;
+    int rows=202;
     float width=0;
     bool load();
     simd_float3 paint(float x,float y) const;
     void project(float span);
     void expose(float phase);
 public:
+    void setRows(int n){if(rows!=n){rows=n;width=0;}}
+    int rowCount()const{return rows;}
     void setSource(const std::string& path) { source=path; width=0; scan.clear(); frame.clear(); }
     const std::vector<Glyph>& draw(float span,double seconds);
 };

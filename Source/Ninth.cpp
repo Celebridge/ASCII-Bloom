@@ -37,11 +37,13 @@ void glow(Glyph &g,float v,int salt){
 }
 struct Overlay {
     Glyph *out;
-    size_t count=cols*rows;
+    Layout grid;
+    size_t count=grid.count();
     Glyph& operator[](size_t i){return out[i];}
-    void push_back(Glyph g){assert(count<cols*rows+windowExtra);out[count++]=g;}
+    void push_back(Glyph g){assert(count<grid.count()+windowExtra);out[count++]=g;}
 };
 void carve(Overlay &dst,int col,int row,int split,int i,int j,char ch,int ink,int paper){
+    int cols=dst.grid.width,rows=dst.grid.height;
     int id=row*cols+col;
     const auto src=dst[id].position;
     // The upper left subdivision takes the original slot. Recover its
@@ -60,10 +62,13 @@ void inscription(Overlay& cells,float lit){
     if(lit<=0)return;
     static_assert(std::size(inscriptionData::story)==std::size(inscriptionData::sites));
     for(size_t k=0;k<std::size(inscriptionData::sites);++k){
-        const auto at=inscriptionData::sites[k];
+        auto at=inscriptionData::sites[k];
+        auto grid=cells.grid;
+        int cols=grid.width,rows=grid.height;
+        at.row=grid.row(at.row);at.col=grid.column(at.col);
         const char *line=inscriptionData::story[k];
         const size_t count=std::strlen(line);
-        assert(at.row>=0 && at.row<rows && at.col>=0 && at.col+count<=cols);
+        assert(at.row>=0 && at.row<rows && at.col>=0 && at.col+count<=size_t(cols));
         for(size_t j=0;j<count;j++){
             const size_t x=at.col+j;
             if(lit<1 && lit*65536.f<=hash(x,at.row))continue;
@@ -72,7 +77,7 @@ void inscription(Overlay& cells,float lit){
     }
 }
 void window(Overlay &buf,const std::vector<Glyph> &raw,float lit){
-    constexpr int xo=windowCol,yo=windowRow;
+    int xo=buf.grid.x,yo=buf.grid.y,cols=buf.grid.width;
     constexpr const char *shutters[]={"'----..----'","|.::..:...:|","|..:....:..|","|.:..::..:.|","|:..:....:.|","'=========='"};
     for(int y=0;y<windowRows*2;++y)for(int x=0;x<windowCols*2;++x){
         int i=xo+x/2,j=yo+y/2,seed=hash(x+23,y+17);
@@ -156,10 +161,12 @@ void moth(Overlay &dst,Phase phase,Pose a){
         }
         if(ch)write(g,char(ch),ink,back);
     };
-    for(int j=std::max(0,cy-10);j<=std::min(rows-1,cy+10);j++)
-        for(int i=std::max(0,cx-16);i<=std::min(cols-1,cx+16);i++)paintWing(dst[j*cols+i]);
+    auto grid=dst.grid;
+    for(int j=std::max(0,grid.row(cy-10));j<=std::min(grid.height-1,grid.row(cy+10));j++)
+        for(int i=std::max(0,grid.column(cx-16));i<=std::min(grid.width-1,grid.column(cx+16));i++)
+            paintWing(dst[j*grid.width+i]);
     // Only the window has a finer grid. Sample its subcells on takeoff.
-    if(cy>=156)for(size_t n=rows*cols;n<dst.count;++n)paintWing(dst[n]);
+    if(cy>=156)for(size_t n=grid.count();n<dst.count;++n)paintWing(dst[n]);
     // A few brief specks of light on the wake, drawn with punctuation.
     if(scale>.4f && a.rest<.25f) for(int k=0;k<7;k++){
         float age=phase.age*1.67f+k/11.f;age-=floorf(age);
@@ -169,7 +176,9 @@ void moth(Overlay &dst,Phase phase,Pose a){
         if(x<0||x>=cols||y<0||y>=rows||y>=167||sq(x-a.spot.x)+sq((y-a.spot.y)*1.6f)<38)continue;
         float amount=std::min(1.f,scale)*std::sin(pi*age);
         if(amount<.17f)continue;
-        auto &g=dst[y*cols+x];
+        int u=grid.column(x),v=grid.row(y);
+        if(u<0||u>=grid.width||v<0||v>=grid.height)continue;
+        auto &g=dst[v*grid.width+u];
         int t=std::clamp(int(amount*4),0,4);
         write(g,".:'*+"[t],t>=2?0xffdb86:0xdfad64,pack(.74f*rgb(int(g.ink.w))+.26f*rgb(0x905326)));
     }
@@ -183,21 +192,21 @@ const std::vector<Glyph>& Layer::draw(const std::vector<Glyph>& field,Phase p){
     return work;
 }
 // Write the sky once, directly into the current in-flight Metal buffer.
-void Layer::compose(Glyph *out,const std::vector<Glyph>& field,Phase p){
-    assert(field.size()==cols*rows);
+void Layer::compose(Glyph *out,const std::vector<Glyph>& field,Phase p,Layout grid){
+    assert(field.size()==grid.count());
     std::memcpy(out,field.data(),field.size()*sizeof(Glyph));
-    Overlay work{out};
+    Overlay work{out,grid};
     auto a=pose(p);
     if(a.light>0){
-        for(int j=171;j<=180;++j)for(int i=259;i<=274;++i){
-            if(j==171||(i>=windowCol && i<windowCol+windowCols && j>=windowRow && j<windowRow+windowRows))continue;
-            float d=sq((i-home.x)/5.0f)+sq((j-home.y)/2.84f);
-            glow(work[j*cols+i],.33f*a.light*expf(-d),hash(i,j));
+        for(int j=grid.row(171);j<=grid.row(180);++j)for(int i=grid.column(259);i<=grid.column(274);++i){
+            if(j==grid.row(171)||(i>=grid.x && i<grid.x+windowCols && j>=grid.y && j<grid.y+windowRows))continue;
+            float d=sq(((i-grid.width/2)/grid.ratio+cols/2-home.x)/5.0f)+sq(((j+.5f)/grid.ratio-.5f-home.y)/2.84f);
+            glow(work[j*grid.width+i],.33f*a.light*expf(-d),hash(i,j));
         }
     }
     inscription(work,a.light);
     window(work,field,a.light);
-    assert(work.count==cols*rows+windowExtra);
+    assert(work.count==grid.count()+windowExtra);
     moth(work,p,a);
 }
 }

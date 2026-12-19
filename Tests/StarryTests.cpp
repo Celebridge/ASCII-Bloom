@@ -100,7 +100,7 @@ int main(){
     modes.setStarrySource("Assets/Starry/StarryNight.jpg");
     modes.setWaveSource("Assets/Kanagawa/DP130155.jpg");
     assert(same(ref,modes.draw(1920,10,Mode::Starry)));
-    for(auto m:{Mode::BlackHole,Mode::Kanagawa,Mode::Rain,Mode::Butterfly})
+    for(auto m:{Mode::BlackHole,Mode::Kanagawa})
         assert(!modes.draw(1920,3,m).empty());
     assert(same(ref,modes.draw(1920,10,Mode::Starry)));
     printf("Starry | %zu fixed cells, 388 frames, one reference | changes %d..%d, seam %d | %zu upper-tip cells, %zu lit window cells, both curls active\n",ref.size(),minChanges,maxChanges,seam,tips.size(),windows.size());

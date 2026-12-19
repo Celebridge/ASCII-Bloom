@@ -24,7 +24,8 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 @implementation BloomControls {
     CAMetalLayer *_surface;
     Renderer *_renderer;
-    NSSegmentedControl *_scene,*_speed,*_light;
+    NSSegmentedControl *_scene,*_speed,*_light,*_density;
+    NSTextField *_densityTitle;
     NSTextField *_description,*_loginHint;
     NSButton *_pause,*_print;
     NSSlider *_swellSlider;
@@ -34,7 +35,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     float _intensity;
 }
 - (instancetype)init {
-    if(!(self=[super initWithContentRect:NSMakeRect(0,0,704,516)
+    if(!(self=[super initWithContentRect:NSMakeRect(0,0,704,564)
         styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable
         backing:NSBackingStoreBuffered defer:NO])) return nil;
     self.title=@"ASCII Bloom"; self.releasedWhenClosed=NO; self.restorable=NO;
@@ -42,7 +43,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     self.backgroundColor=[NSColor colorWithSRGBRed:.105 green:.105 blue:.103 alpha:1];
     self.titlebarAppearsTransparent=YES;
     NSView *body=self.contentView;
-    NSView *stage=[[NSView alloc] initWithFrame:NSMakeRect(0,254,704,262)];
+    NSView *stage=[[NSView alloc] initWithFrame:NSMakeRect(0,302,704,262)];
     stage.wantsLayer=YES; [body addSubview:stage];
     id<MTLDevice> device=MTLCreateSystemDefaultDevice();
     _surface=[CAMetalLayer layer]; _surface.device=device;
@@ -54,20 +55,25 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _renderer=[[Renderer alloc] initWithDevice:device shader:[NSBundle.mainBundle pathForResource:@"Ink" ofType:@"metal"]];
     if(!_renderer) return nil;
 
-    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"日出",@"Sunrise"),BloomText(@"蝶影",@"Wings"),BloomText(@"代码雨",@"Rain")]
-                 rect:NSMakeRect(21,205,422,30) name:BloomText(@"动画场景",@"Scene")];
-    _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,203,116,34),self,@selector(freeze:));
+    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"日出",@"Sunrise"),BloomText(@"中秋帖",@"Ink")]
+                 rect:NSMakeRect(21,253,422,30) name:BloomText(@"动画场景",@"Scene")];
+    _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,251,116,34),self,@selector(freeze:));
     _print.toolTip=BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
-    _pause=actionButton(body,@"",NSMakeRect(570,203,113,34),self,@selector(toggle:));
-    _description=textField(body,@"",NSMakeRect(25,177,655,20),13,YES);
-    _amplitude=textField(body,@"",NSMakeRect(322,178,147,20),12);
+    _pause=actionButton(body,@"",NSMakeRect(570,251,113,34),self,@selector(toggle:));
+    _description=textField(body,@"",NSMakeRect(25,225,655,20),13,YES);
+    _amplitude=textField(body,@"",NSMakeRect(322,226,147,20),12);
     _swellSlider=[NSSlider sliderWithValue:defaultWavePercent minValue:0 maxValue:100 target:self action:@selector(adjust:)];
-    _swellSlider.frame=NSMakeRect(463,176,218,22);
+    _swellSlider.frame=NSMakeRect(463,224,218,22);
     _swellSlider.continuous=YES;
     _swellSlider.accessibilityLabel=BloomText(@"主浪摆幅",@"Wave amplitude");
     _swellSlider.toolTip=BloomText(@"0% 固定主浪，100% 恢复初版摆幅。水纹独立流动。",@"0% holds the crest still. 100% restores the full sweep. Currents keep flowing.");
     [body addSubview:_swellSlider];
-    divider(body,164);
+    divider(body,212);
+    NSString *densityTitle=BloomText(@"字符密度",@"Density");
+    _densityTitle=textField(body,densityTitle,NSMakeRect(25,176,115,20),13);
+    _density=[self segments:densityLabels(Mode::Starry) rect:NSMakeRect(142,171,540,30) name:densityTitle];
+    _density.toolTip=BloomText(@"单独保存这幅作品的字符密度。",@"Saved separately for each wallpaper.");
+    divider(body,158);
     textField(body,BloomText(@"播放速度",@"Speed"),NSMakeRect(25,126,110,20),13);
     textField(body,BloomText(@"画面亮度",@"Brightness"),NSMakeRect(365,126,105,20),13);
     _speed=[self segments:@[@"0.5×",@"1×",@"1.5×"] rect:NSMakeRect(104,122,219,29) name:BloomText(@"播放速度",@"Speed")];
@@ -94,7 +100,15 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 - (void)select:(NSSegmentedControl *)control {
     NSInteger index=control.selectedSegment;
     if(index<0 || index>=control.segmentCount) return;
-    if(self.choose) self.choose(control==_scene?10+int(catalog[index].mode):(control==_speed?20:30)+index);
+    if(self.choose) self.choose(control==_scene?10+int(catalog[index].mode):(control==_speed?20:control==_density?40:30)+index);
+}
+- (void)setInkFrame:(ink::Frame)frame { _renderer.inkFrame=frame; }
+- (void)setDensity:(NSInteger)value forMode:(Mode)mode {
+    [_renderer setDensity:value forMode:mode];
+    _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole)?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
+    NSArray *labels=densityLabels(mode);
+    for(int i=0;i<4;i++)[_density setLabel:labels[i] forSegment:i];
+    _density.selectedSegment=value;
 }
 - (void)setWavePercent:(NSInteger)value {
     _renderer.wavePercent=value;
@@ -130,8 +144,10 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _mode=mode;
     BOOL wave=mode==Mode::Kanagawa;
     _print.hidden=!isPainting(mode);
+    _print.title=mode==Mode::Inkwell?BloomText(@"全卷定格",@"Full scroll"):BloomText(@"原作定格",@"Print frame");
+    _print.toolTip=mode==Mode::Inkwell?_print.title:BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
     _swellSlider.hidden=_amplitude.hidden=!wave;
-    _description.frame=NSMakeRect(25,177,wave?290:655,20);
+    _description.frame=NSMakeRect(25,225,wave?290:655,20);
     // Fit the entire print inside the wide preview window.
     CGFloat previewWidth=wave?390:(isPainting(mode)?466:704);
     if(_surface.frame.size.width!=previewWidth){
@@ -158,6 +174,8 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
         _description.stringValue=native ?
           BloomText(@"日出·印象  ·  莫奈  ·  系统墙纸  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  System wallpaper  ·  61.8%") :
           BloomText(@"日出·印象  ·  莫奈  ·  桌面播放  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  Desktop  ·  61.8%");
+    else if(mode==Mode::Inkwell)
+        _description.stringValue=[NSString stringWithFormat:BloomText(@"中秋帖  ·  %@  ·  %ld 列",@"Mid-Autumn  ·  %@  ·  %ld columns"),native?BloomText(@"系统墙纸",@"System wallpaper"):BloomText(@"桌面播放",@"Desktop"),(long)_renderer.inkColumns];
     else if(mode==Mode::BlackHole)
         _description.stringValue=native ? BloomText(@"系统墙纸已启用。锁屏时会自动调整光带亮度。",@"System wallpaper enabled. The light shifts as your Mac locks.") :
             BloomText(@"当前只在桌面播放。在系统墙纸和屏幕保护程序中选择 ASCII Bloom，即可接入锁屏。",@"Desktop only. Select ASCII Bloom in Wallpaper and Screen Saver to use it on the Lock Screen.");

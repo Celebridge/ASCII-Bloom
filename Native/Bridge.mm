@@ -3,6 +3,7 @@
 #import "Renderer.h"
 #import "Playback.hpp"
 #import "Catalog.hpp"
+#include "Density.hpp"
 #import <QuartzCore/QuartzCore.h>
 #import <IOSurface/IOSurface.h>
 #import <objc/runtime.h>
@@ -86,8 +87,10 @@ static NSString *const prefsNote=@"local.asciibloom.wallpaper.transport";
 static NSMutableDictionary *slots, *bindings;
 static BOOL asleep,locked,paused;
 static float light=1;
+static Density densities;
 static int wavePercent=defaultWavePercent;
 static Playback transport;
+static ink::Session inkSession;
 // Only the system surface drives the flight. Remote snapshots and a fresh
 // layer after lock/unlock share the same timeline. Picker previews are inert.
 static ninth::Passage visitor;
@@ -96,6 +99,10 @@ static double renderSpeed=1;
 static double lastNotice=-100;
 static bool notified=false;
 static void notifyFlight(bool lock,double now){
+    if(inkSession.locked()!=lock){
+        inkSession.present(lock,now);
+        os_log(journal,"Ink lock=%d pending=%d phase=%d",lock,inkSession.pending(),int(inkSession.state()));
+    }
     orbitFlight.present(lock,now);
     if(visitor.locked()==lock)return;
     visitor.present(lock?Stage::Locked:Stage::Desktop,now);
@@ -178,7 +185,7 @@ static const double interval=1./24;
     }
     double now=CACurrentMediaTime();
     _mood.present(stage,now);
-    if(!_preview && !_suspended && (_scene->mode==Mode::Starry || _scene->mode==Mode::BlackHole) && now-lastNotice>1.0 && info[@"presentationMode"]){
+    if(!_preview && !_suspended && (_scene->mode==Mode::Starry || _scene->mode==Mode::BlackHole || _scene->mode==Mode::Inkwell) && now-lastNotice>1.0 && info[@"presentationMode"]){
         if([_mode isEqual:@"locked"])notifyFlight(true,now);
         else if([_mode isEqual:@"default"] && !(notified&&locked))notifyFlight(false,now);
     }
@@ -194,8 +201,13 @@ static const double interval=1./24;
 }
 - (FrameSample)sample {
     double now=CACurrentMediaTime();
-    _renderer.wavePercent=wavePercent;
+    [_renderer setDensity:densities.get(_scene->mode) forMode:_scene->mode]; _renderer.wavePercent=wavePercent;
     auto frame=transport.frame(now,_scene->period);
+    if(_scene->mode==Mode::Inkwell){
+        auto f=_preview?ink::Frame{84,0,0,0}:inkSession.frame(now);
+        frame.seconds=f.pen;
+        _renderer.inkFrame=f;
+    }
     if(_scene->mode==Mode::Starry){
         auto event=_preview?ninth::Phase{}:visitor.frame(now);
         event.skyRate=renderSpeed;
@@ -267,6 +279,10 @@ static void beginObserving() {
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
     // A new lock-screen host may start before the controller replies.
     // Keep the last playing speed, never a temporary pause.
+    NSInteger cols=[defaults integerForKey:@"inkColumns"];
+    NSInteger packed=[defaults integerForKey:@"sceneDensities"];
+    if([defaults objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)densities.bits=unsigned(packed);
+    else if(cols==576||cols==720||cols==864||cols==1008)densities.set(Mode::Inkwell,int(cols-576)/144);
     double saved=[defaults doubleForKey:@"playbackRate"];
     if(saved==.5 || saved==1 || saved==1.5){
         renderSpeed=saved;
@@ -274,6 +290,7 @@ static void beginObserving() {
     }
     if([defaults objectForKey:@"wavePercent"])
         wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
+    inkSession.speed(CACurrentMediaTime(),renderSpeed);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
     NSOperationQueue *main=NSOperationQueue.mainQueue;
     NSNotificationCenter *ws=NSWorkspace.sharedWorkspace.notificationCenter;
@@ -298,13 +315,20 @@ static void beginObserving() {
     }
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
-        double base,anchor,rate,lum;int strength=defaultWavePercent;
-        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d",&base,&anchor,&rate,&lum,&strength);
+        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns();unsigned bits=densities.bits;
+        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u",&base,&anchor,&rate,&lum,&strength,&columns,&bits);
         if(fields<4 || strength<0 || strength>100 ||
             !std::isfinite(base) || fabs(base)>1e10 || !std::isfinite(anchor) || fabs(anchor-CACurrentMediaTime())>10 ||
             !(rate==0 || rate==.5 || rate==1 || rate==1.5) || !(lum>=.5 && lum<=1.35)) return;
         transport.sync(base,anchor,rate);
-        if(fields==5 && strength!=wavePercent) {
+        inkSession.speed(CACurrentMediaTime(),rate);
+        if(rate==0&&fabs(base-78)<.001)inkSession.hold(CACurrentMediaTime());
+        if(fields==7 && bits<Density::limit)densities.bits=bits;
+        else if(fields==6 && (columns==576||columns==720||columns==864||columns==1008))
+            densities.set(Mode::Inkwell,(columns-576)/144);
+        if([defaults integerForKey:@"sceneDensities"]!=densities.bits || ![defaults objectForKey:@"sceneDensities"])
+            [defaults setInteger:densities.bits forKey:@"sceneDensities"];
+        if(fields>=5 && strength!=wavePercent) {
             wavePercent=strength;
             [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
         }
@@ -477,7 +501,7 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=4)return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=5)return 5;
     [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
     if(![s snapshot])return 7;
     [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
@@ -494,8 +518,12 @@ int BloomProbe(id catalog) {
     if(![s snapshot])return 12;
     [s apply:@{@"scene":@"sunrise",@"presentationMode":@"default"}];
     if(![s snapshot])return 13;
+    [s apply:@{@"scene":@"inkwell",@"presentationMode":@"locked"}];
+    if(![s snapshot])return 14;
+    [s apply:@{@"scene":@"inkwell",@"presentationMode":@"default"}];
+    if(![s snapshot])return 15;
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"Four picker entries and Orbit / Kanagawa / Starry / Sunrise / Orbit snapshot sequence OK");
+    NSLog(@"Five picker entries and Orbit / Kanagawa / Starry / Sunrise / Inkwell / Orbit snapshot sequence OK");
     return 0;
 }

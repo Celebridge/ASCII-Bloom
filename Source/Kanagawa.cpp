@@ -273,7 +273,8 @@ void Kanagawa::project(float span,std::vector<Glyph> &frame){
     // continued wave bands at both edges; very wide previews get paper margins.
     width=span;
     const float fit=std::min(1080.f/paperHeight,span/paperWidth);
-    const float cellH=std::clamp(1.86f*fit,3.5f,5.1f);
+    constexpr float factors[]={1.22f,1.f,.84f,.72f};
+    const float cellH=std::clamp(1.86f*fit,3.5f,5.1f)*factors[std::clamp(level,0,3)];
     const float cellW=.625f*cellH;
     nx=int(ceilf(span/cellW)); ny=int(ceilf(1080/cellH));
     pitch=cellH/fit; origin=300-(nx-1)*.5f*pitch*.625f;

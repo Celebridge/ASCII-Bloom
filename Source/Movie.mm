@@ -43,8 +43,9 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     bool discOnly=mode==Mode::BlackHole && getenv("BLOOM_DISC_ONLY");
     double end=mode==Mode::BlackHole?(discOnly?orbitSeconds:lensDemo?40.:lens::duration):wavePeriod;
     int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
+    if(mode==Mode::Inkwell){end=getenv("BLOOM_STAGES")?12.:88.;count=int(end*24);}
     for(int i=0;i<count;i++) @autoreleasepool {
-        double stamp=mode==Mode::BlackHole?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
+        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell)?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
         double until=CACurrentMediaTime()+10;
         while(!input.readyForMoreMediaData){
             if(writer.status==AVAssetWriterStatusFailed || CACurrentMediaTime()>until){ NSLog(@"%@",writer.error);return 7;}
@@ -65,7 +66,12 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
             renderer.atmosphere=look;
         }
         if(sunriseDemo)renderer.morning=harbour::rehearsal(stamp);
-        BOOL rendered=[renderer renderTo:texture drawable:nil time:stamp mode:mode brightness:1];
+        double pen=stamp;
+        if(mode==Mode::Inkwell){
+            auto f=getenv("BLOOM_STAGES")?ink::rehearsal(stamp,getenv("BLOOM_PARTIAL")?41.:84.):ink::Frame{float(std::min(stamp,84.)),0,float(stamp),0};
+            renderer.inkFrame=f;pen=f.pen;
+        }
+        BOOL rendered=[renderer renderTo:texture drawable:nil time:pen mode:mode brightness:1];
         BOOL accepted=rendered && [bridge appendPixelBuffer:pixels withPresentationTime:CMTimeMakeWithSeconds(stamp,1000000)];
         CVPixelBufferRelease(pixels);
         if(!accepted){NSLog(@"%@",writer.error);return 9;}

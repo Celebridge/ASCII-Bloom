@@ -2,8 +2,8 @@
 #include "Lens.hpp"
 
 // Values are also used by the preview command and stored in user preferences.
-enum class Mode : int { Butterfly=0, Rain=1, BlackHole=2, Kanagawa=3, Starry=4, Sunrise=5 };
-constexpr bool isPainting(Mode mode) { return mode==Mode::Kanagawa || mode==Mode::Starry || mode==Mode::Sunrise; }
+enum class Mode : int { BlackHole=2, Kanagawa=3, Starry=4, Sunrise=5, Inkwell=6 };
+constexpr bool isPainting(Mode mode) { return mode==Mode::Inkwell || mode==Mode::Kanagawa || mode==Mode::Starry || mode==Mode::Sunrise; }
 constexpr int orbitSeconds = 16;
 constexpr double goldenFraction=0.6180339887498948482;
 constexpr int defaultWavePercent=25;

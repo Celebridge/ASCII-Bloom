@@ -86,7 +86,7 @@ void Orbit::trace(float width,std::vector<Glyph>& grid) {
     const float ce=cosf(elevation), se=sinf(elevation);
     const float pitch=std::min(1.f,width*(.245f/158.f));
     dx=(1920.f/density)*pitch;
-    dy=(1080.f/(density==320?108:density==575?202:252))*pitch;
+    dy=(1080.f/(density==320?108:density==575?202:density==432?152:density==864?304:252))*pitch;
     fontSize=.965f*dy;
     const float stepX=dx, stepY=dy, size=fontSize;
     int nx=int(ceilf(width/stepX-1.e-4f)), ny=int(ceilf(1080.f/stepY-1.e-4f));

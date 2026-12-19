@@ -37,7 +37,7 @@ public:
     }
     void setWide(bool on){if(wide!=on){wide=on;canvas=0;}}
     void setDensity(int columns){
-        if((columns==320 || columns==575 || columns==720) && density!=columns){
+        if((columns==320 || columns==432 || columns==575 || columns==720 || columns==864) && density!=columns){
             density=columns;canvas=0;
         }
     }

@@ -89,7 +89,7 @@ int main(){
     exercise(1920,25);exercise(1080.f*600/403,0);exercise(1080.f*600/403,100);
     Scene scenes;scenes.setWaveSource("Assets/Kanagawa/DP130155.jpg");
     auto a=scenes.draw(1920,10,Mode::Kanagawa);
-    for(auto kind:{Mode::Butterfly,Mode::Rain,Mode::BlackHole}) assert(!scenes.draw(1920,2,kind).empty());
+    for(auto kind:{Mode::BlackHole}) assert(!scenes.draw(1920,2,kind).empty());
     assert(identical(a,scenes.draw(1920,10,Mode::Kanagawa)));
     assert(!scenes.draw(607.5f,1,Mode::Kanagawa).empty());
     assert(identical(a,scenes.draw(1920,10,Mode::Kanagawa)));

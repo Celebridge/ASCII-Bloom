@@ -72,6 +72,9 @@ private struct Catalog: Encodable {
             case "sunrise":
                 sceneName = "Impression, Sunrise"
                 description = isChinese ? "莫奈 · 固定字符网格" : "Monet · Fixed ASCII grid"
+            case "inkwell":
+                sceneName = "Mid-Autumn"
+                description = isChinese ? "墨池 · 行草" : "Calligraphy in a pool of ASCII"
             case "starry":
                 sceneName = "The Starry Night"
                 description = isChinese ? "梵高 · 固定字符网格" : "Van Gogh · Fixed ASCII grid"

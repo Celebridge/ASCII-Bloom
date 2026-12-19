@@ -21,7 +21,8 @@ class Sunrise {
     std::vector<Glyph> frame;
     std::vector<Cell> cells;
     std::vector<water::Sample> sea;
-    int cols=0;
+    int cols=0,rows=202;
+    float pitch=1080.f/202,advance=.625f*pitch;
     float width=0, scale=1;
     bool project(float span);
     // The silhouette and the disc share the original sky cells.
@@ -29,6 +30,8 @@ class Sunrise {
     std::vector<SolarCell> disc;
     void visitor(Morning morning);
 public:
+    void setRows(int n){if(rows!=n){rows=n;pitch=1080.f/n;advance=.625f*pitch;width=0;}}
+    int rowCount()const{return rows;}
     int columns() const {return cols;}
     void setSource(const std::string &path){source=path; width=0; frame.clear(); cells.clear(); disc.clear(); sea.clear();}
     const std::vector<Glyph>& draw(float span,double seconds,Morning morning={});

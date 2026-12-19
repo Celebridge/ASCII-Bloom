@@ -1,5 +1,6 @@
 #import <MetalKit/MetalKit.h>
 #include "Mode.h"
+#include "InkSession.hpp"
 #include "Ninth.hpp"
 #include "Sunrise.hpp"
 
@@ -11,9 +12,11 @@
 @property(nonatomic,assign) harbour::Morning morning;
 @property(nonatomic,assign) float sunriseEV;
 @property(nonatomic,assign) Atmosphere atmosphere;
+@property(nonatomic,assign) ink::Frame inkFrame;
 - (void)setWideDisc:(BOOL)on;
+- (void)setDensity:(NSInteger)index forMode:(Mode)mode;
 - (void)setOrbitDensity:(int)columns;
-@property(nonatomic,assign) NSInteger wavePercent;
+@property(nonatomic,assign) NSInteger wavePercent, inkColumns;
 @property(nonatomic, readonly) NSUInteger draws;
 #ifdef BLOOM_GRID_TEST
 @property(nonatomic,assign) BOOL forceRectangles;

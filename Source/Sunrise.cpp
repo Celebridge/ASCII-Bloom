@@ -10,8 +10,8 @@ namespace {
 using RGB=simd_float3;
 using Pt=simd_float2;
 using Pigment=simd_float4;
-constexpr int W=1290,H=1000,rows=202;
-constexpr float pitch=1080.f/rows, advance=.625f*pitch, tau=6.28318530718f;
+constexpr int W=1290,H=1000;
+constexpr float tau=6.28318530718f;
 constexpr float sunX=784,sunY=309;
 float clamp(float v){return std::clamp(v,0.f,1.f);}
 float sq(float x){return x*x;}

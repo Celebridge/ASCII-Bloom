@@ -24,6 +24,7 @@ class Kanagawa {
     std::vector<std::vector<uint8_t>> cache;
     std::string source;
     float width=0, pitch=0, origin=0, top=0;
+    int level=1;
     int nx=0,ny=0,percent=defaultWavePercent;
     bool load();
     simd_float4 sample(float x,float y) const;
@@ -33,6 +34,7 @@ class Kanagawa {
 public:
     struct Layout { unsigned cols,rows,x,y,w,h; float pitch; };
     Layout layout{};
+    void setLevel(int value){if(level!=value){level=value;width=0;cache.clear();}}
     void setPercent(int value);
     void setSource(std::string path) { source=path; plate.clear(); cache.clear(); width=0; }
     bool ready() const { return !plate.empty(); }

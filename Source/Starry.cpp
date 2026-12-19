@@ -297,11 +297,11 @@ void Starry::project(float span){
         if(y<top || y>bottom)return average(x,y)*ease(102,0,std::max(top-y,y-bottom));
         return average(x,y);
     };
-    constexpr float pitch=1080.f/202,cell=pitch*.625f;
+    const float pitch=1080.f/rows,cell=pitch*.625f;
     float scale=std::min(1080/(bottom-top),span/(right-left));
     int cols=int(ceilf(span/cell)); if(!(cols&1))++cols;
-    frame.reserve(cols*202); threads.reserve(cols*139);
-    for(int j=0;j<202;++j)for(int i=0;i<cols;++i){
+    frame.reserve(cols*rows); threads.reserve(cols*139);
+    for(int j=0;j<rows;++j)for(int i=0;i<cols;++i){
         unsigned n=unsigned(frame.size());
         float sx=span*.5f+(i-cols/2)*cell,sy=(j+.5f)*pitch;
         float x=cx+(sx-span*.5f)/scale,y=cy+(sy-540)/scale;

@@ -6,16 +6,18 @@
 // pipeline as the wallpaper, without creating a window or reading the screen.
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(0|1|2|3|4|5) [x y cropWidth cropHeight]\n"); return 2; }
+        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(2|3|4|5|6) [x y cropWidth cropHeight]\n"); return 2; }
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
         int w=atoi(argv[2]),h=atoi(argv[3]);
         float time=atof(argv[4]); Mode mode=Mode(atoi(argv[5]));
         int x=0,y=0,cw=w,ch=h;
         if(argc==10) { x=atoi(argv[6]);y=atoi(argv[7]);cw=atoi(argv[8]);ch=atoi(argv[9]); }
-        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<0 || int(mode)>int(Mode::Sunrise)) return 2;
+        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<2 || int(mode)>int(Mode::Inkwell)) return 2;
         id<MTLDevice> device=MTLCreateSystemDefaultDevice();
         Renderer *r=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
+        if(const char *value=getenv("BLOOM_DENSITY"))[r setDensity:atoi(value) forMode:mode];
         if(const char *value=getenv("BLOOM_ORBIT_COLUMNS"))[r setOrbitDensity:atoi(value)];
+        if(const char *value=getenv("BLOOM_INK_COLUMNS")) r.inkColumns=atoi(value);
         if(const char *value=getenv("BLOOM_SWELL")) r.wavePercent=atoi(value);
         if(const char *value=getenv("BLOOM_SUNRISE_EV")) r.sunriseEV=atof(value);
         if(!r||w<1||h<1) return 3;
@@ -43,7 +45,10 @@ int main(int argc, char **argv) {
         Playback clock;
         for(int i=0;i<count;i++) @autoreleasepool {
             float seconds=time+i*.1f;
-            if(mode==Mode::BlackHole && getenv("BLOOM_LENS")){
+            if(mode==Mode::Inkwell && stages){
+                auto f=ink::rehearsal(seconds,getenv("BLOOM_PARTIAL")?41.:84.);
+                r.inkFrame=f;seconds=f.pen;
+            }else if(mode==Mode::BlackHole && getenv("BLOOM_LENS")){
                 Atmosphere look;
                 look.trip=stages?lens::rehearsal(seconds):lens::orbit(seconds);
                 r.atmosphere=look;

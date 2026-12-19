@@ -55,6 +55,10 @@ int main(){
         for(auto mode:{Mode::Starry,Mode::Sunrise,Mode::Kanagawa,Mode::BlackHole}) @autoreleasepool{
             good&=compare(r,gpu,960,isPainting(mode)?600:540,mode,10.,1.f,false);
         }
+        for(auto mode:{Mode::Starry,Mode::Kanagawa,Mode::Sunrise})for(int level:{0,2,3}){
+            [r setDensity:level forMode:mode];
+            good&=compare(r,gpu,1920,1080,mode,12.,1.f,true);
+        }
         return good?0:1;
     }
 }

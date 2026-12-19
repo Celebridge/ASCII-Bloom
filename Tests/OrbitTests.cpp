@@ -40,7 +40,9 @@ static void check(float width) {
     }
     assert(!drift && !sizeChanges && low>0);
     assert(!memcmp(prev.data(),first.data(),first.size()*sizeof(Glyph)));
-    for(Mode m : {Mode::Rain,Mode::Butterfly}) assert(!scene.draw(width,1,m).empty());
+    scene.density(Mode::BlackHole,1);
+    assert(scene.draw(width,0,Mode::BlackHole).size()!=first.size());
+    scene.density(Mode::BlackHole,2);
     const auto &back=scene.draw(width,0,Mode::BlackHole);
     assert(back.size()==first.size() && !memcmp(back.data(),first.data(),first.size()*sizeof(Glyph)));
     printf("%.0f x 1080 | %zu fixed cells | %d intervals, drift %u, resized %u | glyph changes/interval min %u mean %.0f max %u | mono, per-char grey, loop, mode switching OK\n",

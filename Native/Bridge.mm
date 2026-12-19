@@ -132,12 +132,15 @@ static const double interval=1./24;
     Playback _mood;
     ninth::Cadence _cadence;
     double _last;
+    CGDirectDisplayID _display;
+    Mode _drawnScene;
 }
 - (instancetype)initWithRequest:(NSDictionary *)info {
     if(!(self=[super init])) return nil;
     _scene=&catalog[0];
     _preview=[info[@"preview"] boolValue];
     NSNumber *display=info[@"display"];
+    _display=display.unsignedIntValue;
     CGFloat w=[info[@"width"] doubleValue],h=[info[@"height"] doubleValue];
     CGFloat scale=[info[@"scale"] doubleValue];
     if(!(w>=64 && w<=16384 && h>=48 && h<=16384 && w/h>=.3 && w/h<=6)) { w=1920;h=1080; }
@@ -237,8 +240,17 @@ static const double interval=1./24;
     _renderer.atmosphere=frame.look;
     if(drawable && [_renderer renderTo:drawable.texture drawable:drawable time:frame.seconds mode:_scene->mode brightness:light]) {
         _last=CACurrentMediaTime();
+        _drawnScene=_scene->mode;
         if(_renderer.draws==1 || _renderer.draws==48) os_log(journal,"presented %{public}lu frames preview=%d scene=%{public}s",(unsigned long)_renderer.draws,_preview,_scene->id);
     }
+}
+// A preview or a discarded layer must never suppress the desktop player.
+- (void)reportDesktop {
+    if(_preview || _suspended || _expires>0 || !_last || _drawnScene!=_scene->mode ||
+       ![_mode isEqual:@"default"] || (!paused && CACurrentMediaTime()-_last>1.5)) return;
+    NSString *status=[NSString stringWithFormat:@"%u,%d,%.6f",_display,int(_drawnScene),CACurrentMediaTime()];
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.live"
+        object:status userInfo:nil deliverImmediately:YES];
 }
 - (id)snapshot {
     // Render from the same scene and clock, never from the user's desktop.
@@ -315,6 +327,9 @@ static void beginObserving() {
             os_log(journal,"lock notification=%d",locked);
         }];
     }
+    [dc addObserverForName:@"local.asciibloom.wallpaper.probe" object:nil queue:main usingBlock:^(NSNotification *n){
+        for(OrbitSurface *s in bindings.allValues) [s reportDesktop];
+    }];
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
         double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns(),hidden=0;unsigned bits=densities.bits;
@@ -380,7 +395,7 @@ typedef void (^Flag)(BOOL,NSError *);
         s.token=uid; s.key=key; s.expires=0;
         if(!d[@"activityState"]) s.suspended=NO;
         slots[key]=s; bindings[uid]=s;
-        [s apply:d]; [s draw];
+        [s apply:d]; [s draw]; [s reportDesktop];
         os_log(journal,"acquire preview=%d mode=%{public}@ suspended=%d",preview,s.mode,s.suspended);
         reply(remote,nil);
         reschedule();
@@ -391,7 +406,7 @@ typedef void (^Flag)(BOOL,NSError *);
     dispatch_async(dispatch_get_main_queue(),^{
         OrbitSurface *s=bindings[uid];
         if(s) {
-            [s apply:d]; reschedule();
+            [s apply:d]; if(!s.suspended){ [s draw]; [s reportDesktop]; } reschedule();
             os_log(journal,"update mode=%{public}@ suspended=%d preview=%d",s.mode,s.suspended,s.preview);
         }
         reply(nil);

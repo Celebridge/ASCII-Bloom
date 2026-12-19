@@ -6,9 +6,11 @@
 #include <algorithm>
 #include "Playback.hpp"
 #include "Catalog.hpp"
+#import <os/log.h>
 #include "Density.hpp"
 
 @interface DesktopWindow : NSWindow
+@property(nonatomic,strong) NSNumber *displayNumber;
 @end
 @implementation DesktopWindow
 - (BOOL)canBecomeKeyWindow { return NO; }
@@ -37,6 +39,7 @@
     ninth::Cadence _cadence;
     NSMenuItem *_integration, *_exit;
     BOOL _native, _storeInitialized;
+    NSMutableDictionary<NSNumber *,NSNumber *> *_liveDisplays;
     Mode _providerScene;
     NSDate *_storeDate;
     double _lastPush;
@@ -77,6 +80,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(!_testing &&
        [NSFileManager.defaultManager fileExistsAtPath:[NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"Contents/Extensions/BloomOrbit.appex"]]) {
         [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(providerReady:) name:@"local.asciibloom.wallpaper.ready" object:nil];
+        _liveDisplays=[NSMutableDictionary dictionary];
+        [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(providerLive:) name:@"local.asciibloom.wallpaper.live" object:nil];
         _poll=[NSTimer scheduledTimerWithTimeInterval:2.0 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
         _poll.tolerance=.4;
         [self poll:nil];
@@ -123,7 +128,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _print.title=_mode==Mode::Inkwell?BloomText(@"全卷定格",@"Freeze completed scroll"):BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%");
     [_controls setHideInkButterfly:_hideInkButterfly];
     [_controls setWavePercent:_wavePercent];
-    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:(_native && _mode==_providerScene)];
+    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:[self allNative]];
 }
 - (void)showControls:(id)sender {
     if(_testing) return;
@@ -140,6 +145,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         _controls.playPause=^{ [owner toggle:nil]; };
         _controls.settings=^{ [owner openSettings:nil]; };
     }
+    [self probeDesktop];
     [self syncPanel]; [_controls updateLogin];
     if(_controls.miniaturized) [_controls deminiaturize:nil];
     [_controls makeKeyAndOrderFront:nil];
@@ -281,7 +287,49 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits,int(_hideInkButterfly)];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
 }
+// The system store records intent. A relaunched app can cause macOS to
+// invalidate the extension without changing that store. Verify live frames
+// independently on each display, even when the settings file is unchanged.
+- (void)providerLive:(NSNotification *)note {
+    if(!_native || ![note.object isKindOfClass:NSString.class] || [note.object length]>80)return;
+    unsigned display; int scene; double stamp;
+    if(sscanf([note.object UTF8String],"%u,%d,%lf",&display,&scene,&stamp)!=3 ||
+       scene!=int(_providerScene) || !std::isfinite(stamp) || fabs(CACurrentMediaTime()-stamp)>1)return;
+    if(!display && NSScreen.screens.count==1)
+        display=[NSScreen.screens.firstObject.deviceDescription[@"NSScreenNumber"] unsignedIntValue];
+    if(!display)return;
+    BOOL first=!_liveDisplays[@(display)];
+    _liveDisplays[@(display)]=@(stamp);
+    if(first){
+        os_log(OS_LOG_DEFAULT,"ASCII Bloom: native desktop confirmed, scene=%d",scene);
+        [self reconcileWindows]; [self syncPanel];
+    }
+}
+- (BOOL)nativeFor:(NSWindow *)window {
+    NSNumber *number=((DesktopWindow *)window).displayNumber;
+    return _native && _mode==_providerScene && number && _liveDisplays[number]!=nil;
+}
+- (BOOL)allNative {
+    for(NSWindow *window in _windows)if(![self nativeFor:window])return NO;
+    return _windows.count>0;
+}
+- (void)probeDesktop {
+    if(!_native || _asleep || _ink.locked())return;
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.probe"
+        object:nil userInfo:nil deliverImmediately:YES];
+    BOOL expired=NO;
+    for(NSNumber *display in _liveDisplays.allKeys){
+        if(CACurrentMediaTime()-_liveDisplays[display].doubleValue>3.5){
+            [_liveDisplays removeObjectForKey:display];expired=YES;
+        }
+    }
+    if(expired){
+        os_log(OS_LOG_DEFAULT,"ASCII Bloom: desktop confirmation expired, using app renderer");
+        [self reconcileWindows]; [self syncPanel]; [self paint:YES];
+    }
+}
 - (void)poll:(NSTimer *)sender {
+    [self probeDesktop];
     // Observe the current global assignment. Never write the system store.
     NSString *file=[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/com.apple.wallpaper/Store/Index.plist"];
     NSDate *modified=[NSFileManager.defaultManager attributesOfItemAtPath:file error:nil].fileModificationDate;
@@ -310,18 +358,20 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         [NSUserDefaults.standardUserDefaults setInteger:int(chosen) forKey:@"scene"];
         [self syncChecks:_status.menu];
     }
+    [_liveDisplays removeAllObjects];
     _providerScene=chosen;
     _native=selected;
     [self syncPanel];
     _integration.title=selected?BloomText(@"ASCII Bloom · 系统墙纸",@"ASCII Bloom · System Wallpaper"):BloomText(@"ASCII Bloom · 桌面模式",@"ASCII Bloom · Desktop");
     _exit.title=selected?BloomText(@"退出菜单栏，保留系统墙纸",@"Quit and Keep System Wallpaper"):BloomText(@"退出并恢复原墙纸",@"Quit and Restore Wallpaper");
     [self pushPlayback];
+    [self probeDesktop];
     [self reconcileWindows];
+    [self paint:YES];
 }
 - (void)reconcileWindows {
-    BOOL hide=_native && _mode==_providerScene;
     for(DesktopWindow *window in _windows) {
-        if(hide) [window orderOut:nil];
+        if([self nativeFor:window]) [window orderOut:nil];
         else if(!window.isVisible) [window orderFrontRegardless];
     }
     [self refresh];
@@ -329,6 +379,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)changeSession:(NSNotification *)note {
     BOOL away=[note.name isEqual:@"com.apple.screenIsLocked"];
     _ink.present(away,CACurrentMediaTime());
+    if(!away)[self probeDesktop];
     _flight.present(away,CACurrentMediaTime());
     _visitor.present(away?Stage::Locked:Stage::Desktop,CACurrentMediaTime());
 }
@@ -358,6 +409,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         }
         DesktopWindow *win=[[DesktopWindow alloc] initWithContentRect:screen.frame styleMask:NSWindowStyleMaskBorderless
                                                             backing:NSBackingStoreBuffered defer:NO];
+        win.displayNumber=screen.deviceDescription[@"NSScreenNumber"];
         win.level=level();
         win.collectionBehavior=NSWindowCollectionBehaviorCanJoinAllSpaces |
                                NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorIgnoresCycle;
@@ -372,7 +424,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         win.contentView=view;
         [win setFrame:screen.frame display:NO];
         [_windows addObject:win];
-        if(!_native || _mode!=_providerScene) [win orderFrontRegardless];
+        if(![self nativeFor:win]) [win orderFrontRegardless];
     }
     [self paint:YES];
     [self refresh];
@@ -390,8 +442,8 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         [_controls setInkFrame:inkFrame];
     }
     [_controls renderTime:instant];
-    if(_native && _mode==_providerScene) return;
     for(NSWindow *window in _windows) {
+        if([self nativeFor:window])continue;
         if(!force && !(window.occlusionState & NSWindowOcclusionStateVisible)) continue;
         Canvas *view=(Canvas *)window.contentView;
         id<CAMetalDrawable> drawable=[(CAMetalLayer *)view.layer nextDrawable];
@@ -407,8 +459,9 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         view.renderer.inkFrame=inkFrame;
         view.renderer.hideInkButterfly=_hideInkButterfly;
         [view.renderer setDensity:_density.get(_mode) forMode:_mode]; view.renderer.wavePercent=_wavePercent;
-        if(drawable) [view.renderer renderTo:drawable.texture drawable:drawable time:instant
-                                       mode:_mode brightness:lights[_brightness]];
+        if(drawable && [view.renderer renderTo:drawable.texture drawable:drawable time:instant
+                                       mode:_mode brightness:lights[_brightness]] && force)
+            os_log(OS_LOG_DEFAULT,"ASCII Bloom: app desktop drew scene=%d at %.2f",int(_mode),instant);
     }
 }
 - (void)tick:(NSTimer *)timer {
@@ -421,7 +474,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)refresh {
     BOOL visible=NO;
     for(NSWindow *window in _windows) visible|=!!(window.occlusionState & NSWindowOcclusionStateVisible);
-    if(_native && _mode==_providerScene)visible=NO;
+    if([self allNative])visible=NO;
     visible|=_controls.isVisible && (_controls.occlusionState & NSWindowOcclusionStateVisible);
     if(!visible || _paused || _asleep) {
         [_timer invalidate]; _timer=nil;
@@ -435,6 +488,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)sleepDisplay { _asleep=YES; [self refresh]; }
 - (void)wakeDisplay {
     _asleep=NO;
+    [self probeDesktop];
     _flight.wake(CACurrentMediaTime());
     _cadence.wake(CACurrentMediaTime());
     [self paint:YES]; [self refresh];

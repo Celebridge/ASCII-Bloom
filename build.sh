@@ -40,7 +40,7 @@ if [[ "${BLOOM_NATIVE:-1}" == 1 ]]; then
     build/preview build/native/Kanagawa.png 576 324 10 3
     build/preview build/native/Starry.png 576 324 10 4
     build/preview build/native/Sunrise.png 576 324 10 5
-    build/preview build/native/Inkwell.png 576 324 78 6
+    build/preview build/native/Inkwell.png 576 324 84 6
     Native/compile.sh "$app/Extensions/BloomOrbit.appex"
 elif [[ -e "$app/Extensions/BloomOrbit.appex" ]]; then
     echo "Use a fresh BLOOM_OUTPUT for a desktop-only build." >&2

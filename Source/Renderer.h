@@ -13,6 +13,7 @@
 @property(nonatomic,assign) float sunriseEV;
 @property(nonatomic,assign) Atmosphere atmosphere;
 @property(nonatomic,assign) ink::Frame inkFrame;
+@property(nonatomic,assign) BOOL hideInkButterfly;
 - (void)setWideDisc:(BOOL)on;
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode;
 - (void)setOrbitDensity:(int)columns;

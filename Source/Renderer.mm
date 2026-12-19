@@ -2,6 +2,7 @@
 #import <compression.h>
 #import <CoreText/CoreText.h>
 #include "Scene.hpp"
+#include "InkButterfly.hpp"
 
 struct Settings { float width, mode, brightness, spare; };
 // Keep the scalar layout in sync with Grid in Ink.metal.
@@ -54,6 +55,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     float _surgeCut,_surgeOrigin;
     id<MTLRenderPipelineState> _poolPipeline;
     id<MTLBuffer> _stroke;
+    BOOL _strokeHidesButterfly;
     id<MTLTexture> _flow[3], _cells;
     std::vector<uint8_t> _field;
     ninth::Layer _lamp;

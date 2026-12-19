@@ -16,8 +16,10 @@ static inline NSArray<NSString *> *densityLabels(Mode mode) {
 @property(nonatomic,copy) void (^choose)(NSInteger tag);
 @property(nonatomic,copy) void (^playPause)(void);
 @property(nonatomic,copy) void (^freezePrint)(void);
+@property(nonatomic,copy) void (^toggleInkButterfly)(void);
 @property(nonatomic,copy) void (^swell)(NSInteger value);
 - (void)setInkFrame:(ink::Frame)frame;
+- (void)setHideInkButterfly:(BOOL)hidden;
 - (void)setDensity:(NSInteger)value forMode:(Mode)mode;
 - (void)setWavePercent:(NSInteger)value;
 @property(nonatomic,copy) void (^settings)(void);

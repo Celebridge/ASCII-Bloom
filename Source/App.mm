@@ -27,7 +27,7 @@
 @implementation Bloom {
     NSStatusItem *_status;
     BloomControls *_controls;
-    NSMenuItem *_pause,*_print;
+    NSMenuItem *_pause,*_print,*_inkButterfly;
     NSMutableArray<DesktopWindow *> *_windows;
     NSTimer *_timer,*_poll;
     Playback _clock;
@@ -40,7 +40,7 @@
     Mode _providerScene;
     NSDate *_storeDate;
     double _lastPush;
-    BOOL _asleep, _paused, _testing;
+    BOOL _asleep, _paused, _testing, _hideInkButterfly;
     Mode _mode;
     double _elapsed, _lastTick;
     Density _density;
@@ -58,6 +58,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [prefs registerDefaults:@{@"tempo":@1,@"light":@1}];
     [prefs registerDefaults:@{@"wavePercent":@(defaultWavePercent)}];
     _wavePercent=_testing?defaultWavePercent:std::clamp<NSInteger>([prefs integerForKey:@"wavePercent"],0,100);
+    _hideInkButterfly=!_testing && [prefs boolForKey:@"hideInkButterfly"];
     NSInteger packed=[prefs integerForKey:@"sceneDensities"];
     if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=unsigned(packed);
     else if([prefs objectForKey:@"inkIndex"])_density.set(Mode::Inkwell,int([prefs integerForKey:@"inkIndex"]));
@@ -116,8 +117,11 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)syncPanel {
     _print.hidden=!isPainting(_mode);
+    _inkButterfly.hidden=_mode!=Mode::Inkwell;
+    _inkButterfly.state=_hideInkButterfly?NSControlStateValueOff:NSControlStateValueOn;
     [_controls setDensity:_density.get(_mode) forMode:_mode];
     _print.title=_mode==Mode::Inkwell?BloomText(@"全卷定格",@"Freeze completed scroll"):BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%");
+    [_controls setHideInkButterfly:_hideInkButterfly];
     [_controls setWavePercent:_wavePercent];
     [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:(_native && _mode==_providerScene)];
 }
@@ -132,6 +136,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         };
         _controls.swell=^(NSInteger value){ [owner setWavePercent:value]; };
         _controls.freezePrint=^{ [owner freezePrint:nil]; };
+        _controls.toggleInkButterfly=^{ [owner toggleButterfly:nil]; };
         _controls.playPause=^{ [owner toggle:nil]; };
         _controls.settings=^{ [owner openSettings:nil]; };
     }
@@ -178,6 +183,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self item:BloomText(@"星月夜",@"The Starry Night") action:@selector(change:) tag:14 menu:menu];
     [self item:BloomText(@"日出·印象",@"Impression, Sunrise") action:@selector(change:) tag:15 menu:menu];
     [self item:BloomText(@"中秋帖",@"Mid-Autumn") action:@selector(change:) tag:16 menu:menu];
+    _inkButterfly=[self item:BloomText(@"显示墨蝶",@"Show butterfly") action:@selector(toggleButterfly:) tag:0 menu:menu];
     NSMenuItem *density=[self item:BloomText(@"字符密度",@"Character Density") action:NULL tag:0 menu:menu];
     density.submenu=[NSMenu new];
     for(int j=0;j<4;j++)[self item:densityLabels(_mode)[j] action:@selector(change:) tag:40+j menu:density.submenu];
@@ -190,12 +196,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         for(int j=0;j<3;j++) [self item:choices[i][j] action:@selector(change:) tag:20+10*i+j menu:group.submenu];
     }
     _print=[self item:BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%") action:@selector(freezePrint:) tag:0 menu:menu];
-    _print.hidden=!isPainting(_mode);
     _pause=[self item:BloomText(@"暂停动画",@"Pause") action:@selector(toggle:) tag:0 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
     _exit=[self item:BloomText(@"退出并恢复原墙纸",@"Quit and Restore Wallpaper") action:@selector(quit:) tag:0 menu:menu];
     _exit.keyEquivalent=@"q";
     [self syncChecks:menu];
+    [self syncPanel];
 }
 - (void)syncChecks:(NSMenu *)menu {
     for(NSMenuItem *item in menu.itemArray) {
@@ -236,6 +242,14 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self pushPlayback];
     [self paint:YES];
 }
+- (void)toggleButterfly:(id)sender {
+    if(_mode!=Mode::Inkwell)return;
+    _hideInkButterfly=!_hideInkButterfly;
+    if(!_testing)[NSUserDefaults.standardUserDefaults setBool:_hideInkButterfly forKey:@"hideInkButterfly"];
+    [self syncPanel];
+    [self pushPlayback];
+    [self paint:YES];
+}
 - (void)freezePrint:(id)sender {
     if(!isPainting(_mode))return;
     _paused=YES;
@@ -264,7 +278,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)pushPlayback {
     if(_testing) return;
     double now=CACurrentMediaTime(); _lastPush=now;
-    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits];
+    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits,int(_hideInkButterfly)];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
 }
 - (void)poll:(NSTimer *)sender {
@@ -391,6 +405,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
             view.renderer.atmosphere=look;
         }
         view.renderer.inkFrame=inkFrame;
+        view.renderer.hideInkButterfly=_hideInkButterfly;
         [view.renderer setDensity:_density.get(_mode) forMode:_mode]; view.renderer.wavePercent=_wavePercent;
         if(drawable) [view.renderer renderTo:drawable.texture drawable:drawable time:instant
                                        mode:_mode brightness:lights[_brightness]];

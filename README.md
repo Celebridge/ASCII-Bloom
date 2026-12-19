@@ -42,7 +42,7 @@ All four density settings support the flight on a 16:9 display.
 
 ## Five scenes
 
-**[Mid-Autumn](Assets/Inkwell/README.md)** traces 22 characters in three columns, beginning on the right. Unlock to watch the brush push water aside. The finished scroll stays until you lock your Mac, when water rushes in from the lower right and carries the ink away. Select **Full scroll** to see the completed work.
+**[Mid-Autumn](Assets/Inkwell/README.md)** traces 22 characters in three columns, beginning on the right. Unlock to watch the brush push water aside. The finished scroll stays until you lock your Mac, when water rushes in from the lower right and carries the ink away. A small ink butterfly rests at the lower left after the last stroke. Toggle **Show butterfly** in the controls or menu bar to keep just the calligraphy. Select **Full scroll** to see the completed work.
 
 ![Mid-Autumn calligraphy in ivory ASCII on charcoal](Preview/Inkwell.png)
 

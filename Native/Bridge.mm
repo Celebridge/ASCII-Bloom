@@ -85,7 +85,7 @@ BOOL BloomLoad() {
 
 static NSString *const prefsNote=@"local.asciibloom.wallpaper.transport";
 static NSMutableDictionary *slots, *bindings;
-static BOOL asleep,locked,paused;
+static BOOL asleep,locked,paused,hideInkButterfly;
 static float light=1;
 static Density densities;
 static int wavePercent=defaultWavePercent;
@@ -207,6 +207,7 @@ static const double interval=1./24;
         auto f=_preview?ink::Frame{84,0,0,0}:inkSession.frame(now);
         frame.seconds=f.pen;
         _renderer.inkFrame=f;
+        _renderer.hideInkButterfly=hideInkButterfly;
     }
     if(_scene->mode==Mode::Starry){
         auto event=_preview?ninth::Phase{}:visitor.frame(now);
@@ -290,6 +291,7 @@ static void beginObserving() {
     }
     if([defaults objectForKey:@"wavePercent"])
         wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
+    hideInkButterfly=[defaults boolForKey:@"hideInkButterfly"];
     inkSession.speed(CACurrentMediaTime(),renderSpeed);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
     NSOperationQueue *main=NSOperationQueue.mainQueue;
@@ -315,15 +317,16 @@ static void beginObserving() {
     }
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
-        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns();unsigned bits=densities.bits;
-        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u",&base,&anchor,&rate,&lum,&strength,&columns,&bits);
-        if(fields<4 || strength<0 || strength>100 ||
+        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns(),hidden=0;unsigned bits=densities.bits;
+        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u,%d",&base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden);
+        if(fields<4 || strength<0 || strength>100 || (fields>=8 && hidden!=0 && hidden!=1) ||
             !std::isfinite(base) || fabs(base)>1e10 || !std::isfinite(anchor) || fabs(anchor-CACurrentMediaTime())>10 ||
             !(rate==0 || rate==.5 || rate==1 || rate==1.5) || !(lum>=.5 && lum<=1.35)) return;
+        BOOL butterflyChanged=fields>=8 && hideInkButterfly!=BOOL(hidden);
         transport.sync(base,anchor,rate);
         inkSession.speed(CACurrentMediaTime(),rate);
         if(rate==0&&fabs(base-78)<.001)inkSession.hold(CACurrentMediaTime());
-        if(fields==7 && bits<Density::limit)densities.bits=bits;
+        if(fields>=7 && bits<Density::limit)densities.bits=bits;
         else if(fields==6 && (columns==576||columns==720||columns==864||columns==1008))
             densities.set(Mode::Inkwell,(columns-576)/144);
         if([defaults integerForKey:@"sceneDensities"]!=densities.bits || ![defaults objectForKey:@"sceneDensities"])
@@ -331,6 +334,10 @@ static void beginObserving() {
         if(fields>=5 && strength!=wavePercent) {
             wavePercent=strength;
             [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
+        }
+        if(butterflyChanged) {
+            hideInkButterfly=BOOL(hidden);
+            [defaults setBool:hideInkButterfly forKey:@"hideInkButterfly"];
         }
         if(rate>0 && [defaults doubleForKey:@"playbackRate"]!=rate)
             [defaults setDouble:rate forKey:@"playbackRate"];

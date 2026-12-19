@@ -27,7 +27,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     NSSegmentedControl *_scene,*_speed,*_light,*_density;
     NSTextField *_densityTitle;
     NSTextField *_description,*_loginHint;
-    NSButton *_pause,*_print;
+    NSButton *_pause,*_print,*_inkButterfly;
     NSSlider *_swellSlider;
     NSTextField *_amplitude;
     NSSwitch *_login;
@@ -61,6 +61,9 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _print.toolTip=BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
     _pause=actionButton(body,@"",NSMakeRect(570,251,113,34),self,@selector(toggle:));
     _description=textField(body,@"",NSMakeRect(25,225,655,20),13,YES);
+    _inkButterfly=[NSButton checkboxWithTitle:BloomText(@"显示墨蝶",@"Show butterfly") target:self action:@selector(toggleButterfly:)];
+    _inkButterfly.frame=NSMakeRect(514,224,168,22);
+    [body addSubview:_inkButterfly];
     _amplitude=textField(body,@"",NSMakeRect(322,226,147,20),12);
     _swellSlider=[NSSlider sliderWithValue:defaultWavePercent minValue:0 maxValue:100 target:self action:@selector(adjust:)];
     _swellSlider.frame=NSMakeRect(463,224,218,22);
@@ -103,6 +106,10 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     if(self.choose) self.choose(control==_scene?10+int(catalog[index].mode):(control==_speed?20:control==_density?40:30)+index);
 }
 - (void)setInkFrame:(ink::Frame)frame { _renderer.inkFrame=frame; }
+- (void)setHideInkButterfly:(BOOL)hidden {
+    _renderer.hideInkButterfly=hidden;
+    _inkButterfly.state=hidden?NSControlStateValueOff:NSControlStateValueOn;
+}
 - (void)setDensity:(NSInteger)value forMode:(Mode)mode {
     [_renderer setDensity:value forMode:mode];
     _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole)?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
@@ -119,6 +126,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     if(self.swell)self.swell(sender.integerValue);
 }
 - (void)freeze:(id)sender { if(self.freezePrint)self.freezePrint(); }
+- (void)toggleButterfly:(id)sender { if(self.toggleInkButterfly)self.toggleInkButterfly(); }
 - (void)toggle:(id)sender { if(self.playPause) self.playPause(); }
 - (void)openSettings:(id)sender { if(self.settings) self.settings(); }
 - (void)updateLogin {
@@ -143,11 +151,13 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 - (void)updateMode:(Mode)mode speed:(NSInteger)speed light:(NSInteger)light paused:(BOOL)paused native:(BOOL)native {
     _mode=mode;
     BOOL wave=mode==Mode::Kanagawa;
+    BOOL ink=mode==Mode::Inkwell;
     _print.hidden=!isPainting(mode);
-    _print.title=mode==Mode::Inkwell?BloomText(@"全卷定格",@"Full scroll"):BloomText(@"原作定格",@"Print frame");
-    _print.toolTip=mode==Mode::Inkwell?_print.title:BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
+    _print.title=ink?BloomText(@"全卷定格",@"Full scroll"):BloomText(@"原作定格",@"Print frame");
+    _print.toolTip=ink?_print.title:BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
     _swellSlider.hidden=_amplitude.hidden=!wave;
-    _description.frame=NSMakeRect(25,225,wave?290:655,20);
+    _inkButterfly.hidden=!ink;
+    _description.frame=NSMakeRect(25,225,wave?290:ink?480:655,20);
     // Fit the entire print inside the wide preview window.
     CGFloat previewWidth=wave?390:(isPainting(mode)?466:704);
     if(_surface.frame.size.width!=previewWidth){

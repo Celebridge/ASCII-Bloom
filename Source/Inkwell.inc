@@ -2,11 +2,15 @@
 - (BOOL)pool:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable time:(float)t settings:(Settings)s {
     if(!_poolPipeline || !_poolCells)return NO;
     const unsigned w=unsigned(_inkColumns),h=w==576?202:w==720?252:w==1008?353:302;
-    if(!_pool || !_stroke || _cells.width!=w){
+    if(!_pool || !_stroke || _cells.width!=w || _strokeHidesButterfly!=_hideInkButterfly){
         _pool=[NSData dataWithContentsOfFile:[_inkRoot stringByAppendingPathComponent:@"Pool.bin"] options:NSDataReadingMappedIfSafe error:nil];
         NSData *ink=[NSData dataWithContentsOfFile:[_inkRoot stringByAppendingPathComponent:[NSString stringWithFormat:@"%u.ink",w]]];
         if(ink.length!=w*h*4 || _pool.length<4*2113)return NO;
         _stroke=[_device newBufferWithBytes:ink.bytes length:ink.length options:MTLResourceStorageModeShared];
+        if(!_stroke)return NO;
+        _strokeHidesButterfly=_hideInkButterfly;
+        if(!_hideInkButterfly) ink::paintButterfly(static_cast<uint16_t *>(_stroke.contents),w,h);
+        _surgeWidth=0; // Reconstruct the rinse from the new ink mask.
         auto d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:NO];
         d.usage=MTLTextureUsageShaderWrite|MTLTextureUsageShaderRead;
         _cells=[_device newTextureWithDescriptor:d];
@@ -25,6 +29,7 @@
     if(!_flow[slot])return NO;
     _field.resize(size);
     if(compression_decode_buffer(_field.data(),size,(const uint8_t *)_pool.bytes+index[n],index[n+1]-index[n],nullptr,COMPRESSION_ZLIB)!=size)return NO;
+    if(!_hideInkButterfly) ink::brushWake(_field.data(),t);
     [_flow[slot] replaceRegion:MTLRegionMake2D(0,0,360,203) mipmapLevel:0 withBytes:_field.data() bytesPerRow:720];
     id<MTLCommandBuffer> cmd=[_queue commandBuffer];
     auto ce=[cmd computeCommandEncoder];

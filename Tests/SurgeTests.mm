@@ -20,6 +20,31 @@ int main(){ @autoreleasepool {
     };
     for(int width:{576,720,864,1008}){
         a.inkColumns=b.inkColumns=width;
+        // Only the lower-left inscription changes. Switching while held
+        // must restore the same pixels, even after a density change.
+        assert(!a.hideInkButterfly);
+        b.hideInkButterfly=YES;
+        ink::Frame page{75,0,12,0};
+        render(a,page);auto before=read();render(b,page);assert(before==read());
+        page.pen=84;
+        render(a,page);auto complete=read();render(b,page);auto plain=read();
+        int marks=0;
+        for(int y=0;y<720;y++)for(int x=0;x<1280;x++){
+            auto k=y*1280+x;
+            if(complete[k]==plain[k])continue;
+            assert(x>130 && x<275 && y>515 && y<650);
+            marks++;
+        }
+        assert(marks>200);
+        a.hideInkButterfly=YES;render(a,page);assert(plain==read());
+        a.hideInkButterfly=NO;render(a,page);assert(complete==read());
+        for(float pen:{78.f,84.f}){
+            ink::Frame locked{pen,.1f,12,12};
+            render(a,locked);auto visible=read();render(b,locked);assert(visible!=read());
+            locked.wash=1;
+            render(a,locked);auto washed=read();render(b,locked);assert(washed==read());
+        }
+        b.hideInkButterfly=NO;
         for(int i=0;i<=100;i++)@autoreleasepool{
             auto f=ink::rehearsal(.75+i/24.,41.);
             render(a,f);

@@ -32,6 +32,11 @@ class Starry {
     void project(float span);
     void expose(float phase);
 public:
+    void discard(){
+        Starry fresh;
+        fresh.source=source;fresh.rows=rows;
+        *this=std::move(fresh);
+    }
     void setRows(int n){if(rows!=n){rows=n;width=0;}}
     int rowCount()const{return rows;}
     void setSource(const std::string& path) { source=path; width=0; scan.clear(); frame.clear(); }

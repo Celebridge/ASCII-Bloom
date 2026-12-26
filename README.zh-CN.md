@@ -46,7 +46,7 @@
 
 **[纸鹤](Docs/Paper.md#纸鹤)** 是 ASCII Bloom 原创的折纸作品。光沿着翅膀走过，桌面上的影子随纸尖轻动。每 24 秒一阵风，三阵风合成一次完整循环。
 
-[放大看龙须上的字符](Preview/Dragon-detail.png) · [下载两幅作品的完整动态预览](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
+[放大看龙须上的字符](Preview/Dragon-detail.png) · [5K 性能对照](Docs/Performance.md) · [下载两幅作品的完整动态预览](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
 
 **[中秋帖](Assets/Inkwell/README.md)** 从右向左写下三行二十二字。解锁时落笔，笔锋推开水面，收笔后保留全卷。锁屏时，水从右下方涌入，带走纸上的墨迹。最后一字收笔后，左下角会画出一只静止的墨蝶。可在控制窗口或菜单栏取消勾选「显示墨蝶」，只留书法。点击「全卷定格」可以直接欣赏写完的作品。
 

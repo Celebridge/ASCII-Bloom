@@ -35,6 +35,14 @@ public:
     float shadow(float width)const{
         return wide?std::min(139.f,width*.155f):std::min(193.f,width*.245f);
     }
+    // Preserve ray intersections for a quick return, drop the phase cache.
+    void trim(){ for(auto &frame:frames)std::vector<uint8_t>().swap(frame); }
+    void discard(){
+        canvas=0;
+        std::vector<Cell>().swap(cells);
+        std::vector<int>().swap(slots);
+        trim();
+    }
     void setWide(bool on){if(wide!=on){wide=on;canvas=0;}}
     void setDensity(int columns){
         if((columns==320 || columns==432 || columns==575 || columns==720 || columns==864) && density!=columns){

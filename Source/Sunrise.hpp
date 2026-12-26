@@ -30,6 +30,11 @@ class Sunrise {
     std::vector<SolarCell> disc;
     void visitor(Morning morning);
 public:
+    void discard(){
+        Sunrise fresh;
+        fresh.source=source;fresh.setRows(rows);
+        *this=std::move(fresh);
+    }
     void setRows(int n){if(rows!=n){rows=n;pitch=1080.f/n;advance=.625f*pitch;width=0;}}
     int rowCount()const{return rows;}
     int columns() const {return cols;}

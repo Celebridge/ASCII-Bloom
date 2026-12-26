@@ -48,7 +48,7 @@ All four density settings support the flight on a 16:9 display.
 
 **[Paper Crane](Docs/Paper.md#paper-crane)** is an original folded-paper model. A breeze flexes the wings and shifts the shadow on the dark table. Every 24 seconds, a strip of light crosses the folds. Three breezes make one full loop.
 
-[Look closely at the dragon’s whiskers](Preview/Dragon-detail.png) · [Download the full motion previews](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
+[Look closely at the dragon’s whiskers](Preview/Dragon-detail.png) · [5K benchmarks](Docs/Performance.md) · [Download the full motion previews](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
 
 **[Mid-Autumn](Assets/Inkwell/README.md)** traces 22 characters in three columns, beginning on the right. Unlock to watch the brush push water aside. The finished scroll stays until you lock your Mac, when water rushes in from the lower right and carries the ink away. A small ink butterfly rests at the lower left after the last stroke. Toggle **Show butterfly** in the controls or menu bar to keep just the calligraphy. Select **Full scroll** to see the completed work.
 

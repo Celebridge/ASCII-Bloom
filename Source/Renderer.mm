@@ -47,6 +47,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 
 @implementation Renderer {
     Scene _scene;
+    Mode _lastScene;
     PaperState *_paper;
     NSString *_paperRoot;
     int _paperLevel[2];
@@ -61,6 +62,8 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     id<MTLBuffer> _stroke;
     BOOL _strokeHidesButterfly;
     id<MTLTexture> _flow[3], _cells;
+    // A slot is reusable only for the same pen instant and brush visibility.
+    double _flowStamp[3];
     std::vector<uint8_t> _field;
     ninth::Layer _lamp;
     harbour::Site _site;
@@ -181,9 +184,29 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     else _scene.density(mode,level);
 }
 - (void)setOrbitDensity:(int)columns { _scene.setOrbitDensity(columns); }
+// Keep the relatively expensive ray and pigment projections. Discard the
+// accumulated animation frames on a switch. In-flight commands retain their
+// own buffers and textures until Metal has finished reading them.
+- (void)enterScene:(Mode)next {
+    if(_lastScene==next)return;
+    _scene.trim(_lastScene,next);
+    if(_lastScene==Mode::Inkwell){
+        _pool=nil;_stroke=nil;_cells=nil;
+        _surface[0]=_surface[1]=_tracers[0]=_tracers[1]=nil;
+        _surgeStep=-1;_surgeWidth=0;
+        for(int i=0;i<3;i++){_flow[i]=nil;_flowStamp[i]=0;}
+        std::vector<uint8_t>().swap(_field);
+    }
+    if(_lastScene==Mode::Starry)_lamp=ninth::Layer{};
+    if(isPaper(next) || next==Mode::Inkwell)
+        for(int i=0;i<3;i++)_buffers[i]=nil;
+    if(isPaper(_lastScene))[_paper discardTextures];
+    _lastScene=next;
+}
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
+    [self enterScene:mode];
     if(isPaper(mode)){
         if(!_paper) _paper=[[PaperState alloc] initWithDevice:_device root:_paperRoot];
         id<MTLCommandBuffer> cmd=[_queue commandBuffer];
@@ -233,7 +256,9 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     else memcpy(_buffers[index].contents,unlit.data(),bytes);
     MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture=target;
-    pass.colorAttachments[0].loadAction=MTLLoadActionDontCare;
+    const bool orbit=mode==Mode::BlackHole;
+    pass.colorAttachments[0].loadAction=orbit?MTLLoadActionClear:MTLLoadActionDontCare;
+    if(orbit)pass.colorAttachments[0].clearColor=MTLClearColorMake(34./255,33./255,31./255,1);
     pass.colorAttachments[0].storeAction=MTLStoreActionStore;
     id<MTLCommandBuffer> cmd=[_queue commandBuffer];
     id<MTLRenderCommandEncoder> enc=[cmd renderCommandEncoderWithDescriptor:pass];
@@ -266,8 +291,20 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         [enc setFragmentBytes:&grid length:sizeof(grid) atIndex:2];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     } else {
+        // Orbit's wash is flat outside the shadow. Clear that part in tile
+        // memory and evaluate the radial function only in its support.
+        if(orbit){
+            double scale=target.height/1080.;
+            double r=1.57*settings.spare*scale+2;
+            double x=target.width*.5,y=532.*scale;
+            NSUInteger left=std::max(0.,floor(x-r)),top=std::max(0.,floor(y-r));
+            NSUInteger right=std::min(double(target.width),ceil(x+r));
+            NSUInteger bottom=std::min(double(target.height),ceil(y+r));
+            [enc setScissorRect:MTLScissorRect{left,top,right-left,bottom-top}];
+        }
         [enc setRenderPipelineState:_back];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        if(orbit)[enc setScissorRect:MTLScissorRect{0,0,target.width,target.height}];
         [enc setRenderPipelineState:_type];
         [enc setVertexBuffer:_buffers[index] offset:0 atIndex:1];
         [enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:count];

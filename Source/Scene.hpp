@@ -19,7 +19,21 @@ class Scene {
     Starry night;
     harbour::Sunrise port;
     std::vector<Glyph> orbitFrame, waveFrame;
+    Mode retained{};
 public:
+    // Retain one projection so alternating between two works stays fast.
+    // Once a third work is chosen, release older grids and pigment scans.
+    void trim(Mode previous,Mode next){
+        if(retained!=next){
+            if(retained==Mode::BlackHole){orbit.discard();std::vector<Glyph>().swap(orbitFrame);}
+            if(retained==Mode::Kanagawa){wave.discard();std::vector<Glyph>().swap(waveFrame);}
+            if(retained==Mode::Starry)night.discard();
+            if(retained==Mode::Sunrise)port.discard();
+        }
+        retained=previous;
+        if(previous==Mode::BlackHole)orbit.trim();
+        if(previous==Mode::Kanagawa)wave.trim();
+    }
     void density(Mode mode,int level){
         switch(mode){
             case Mode::BlackHole: orbit.setDensity(Density::orbitColumns(level));break;

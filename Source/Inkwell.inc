@@ -27,10 +27,16 @@
         _flow[slot]=[_device newTextureWithDescriptor:d];
     }
     if(!_flow[slot])return NO;
-    _field.resize(size);
-    if(compression_decode_buffer(_field.data(),size,(const uint8_t *)_pool.bytes+index[n],index[n+1]-index[n],nullptr,COMPRESSION_ZLIB)!=size)return NO;
-    if(!_hideInkButterfly) ink::brushWake(_field.data(),t);
-    [_flow[slot] replaceRegion:MTLRegionMake2D(0,0,360,203) mipmapLevel:0 withBytes:_field.data() bytesPerRow:720];
+    // The pool clock keeps moving after the nib stops. Leave its final
+    // brush field on the GPU. Keep sub-frame times for the butterfly wake.
+    const double stamp=(_hideInkButterfly?-1.:1.)*(1.+double(t));
+    if(_flowStamp[slot]!=stamp){
+        _field.resize(size);
+        if(compression_decode_buffer(_field.data(),size,(const uint8_t *)_pool.bytes+index[n],index[n+1]-index[n],nullptr,COMPRESSION_ZLIB)!=size)return NO;
+        if(!_hideInkButterfly) ink::brushWake(_field.data(),t);
+        [_flow[slot] replaceRegion:MTLRegionMake2D(0,0,360,203) mipmapLevel:0 withBytes:_field.data() bytesPerRow:720];
+        _flowStamp[slot]=stamp;
+    }
     auto ce=[cmd computeCommandEncoder];
     if(!ce)return NO;
     const float wash=_inkFrame.wash;

@@ -34,6 +34,12 @@ class Kanagawa {
 public:
     struct Layout { unsigned cols,rows,x,y,w,h; float pitch; };
     Layout layout{};
+    void trim(){ for(auto &entry:cache)std::vector<uint8_t>().swap(entry); }
+    void discard(){
+        Kanagawa fresh;
+        fresh.source=source;fresh.level=level;fresh.percent=percent;
+        *this=std::move(fresh);
+    }
     void setLevel(int value){if(level!=value){level=value;width=0;cache.clear();}}
     void setPercent(int value);
     void setSource(std::string path) { source=path; plate.clear(); cache.clear(); width=0; }

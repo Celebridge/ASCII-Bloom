@@ -9,6 +9,7 @@ struct PaperFrame {
 static_assert(sizeof(PaperFrame)==32);
 @interface PaperState : NSObject
 - (instancetype)initWithDevice:(id<MTLDevice>)device root:(NSString *)root;
+- (void)discardTextures;
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells;
 #endif
@@ -32,6 +33,9 @@ static_assert(sizeof(PaperFrame)==32);
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells { return _cells; }
 #endif
+- (void)discardTextures {
+    _pigment=nil;_cells=nil;
+}
 - (BOOL)prepare:(Mode)mode {
     if(mode==Mode::Crane ? (_crane!=nil) : (_dragons!=nil))return YES;
     NSError *err=nil;

@@ -153,11 +153,10 @@ static float craneEmbossOutline(float2 p) {
 
 kernel void craneCells(texture2d<half, access::write> cells [[texture(0)]],
                        constant PaperFrame &f [[buffer(0)]],
-                       uint2 i [[thread_position_in_grid]]) {
+                       uint2 i [[thread_position_in_grid]],
+                       uint2 lane [[thread_position_in_threadgroup]],
+                       uint2 tile [[threads_per_threadgroup]]) {
     uint2 size = uint2(cells.get_width(), cells.get_height());
-    if (any(i >= size)) {
-        return;
-    }
 
     float2 uv = (float2(i) + .5) / float2(size);
     float2 screen = (uv - .5) * float2(f.aspect, -1.0);
@@ -171,6 +170,35 @@ kernel void craneCells(texture2d<half, access::write> cells [[texture(0)]],
     float breath = .5 + .5 * cos(cycle);
     float breeze = breath * breath * breath;
     float bend = (.019 * sin(phase) + .028 * breeze) * (1.0 - .32 * f.quiet);
+
+    // Project each vertex once per tile, then accept only triangles whose
+    // bounds meet it. Include the outline feather and the penumbra. Empty
+    // lanes in the last tile must participate in both barriers.
+    constexpr uint vertexCount = sizeof(craneVertices) / sizeof(craneVertices[0]);
+    constexpr uint faceCount = sizeof(craneFaces) / sizeof(craneFaces[0]);
+    static_assert(faceCount <= 64, "two words per tile");
+    threadgroup float4 vertices[vertexCount];
+    threadgroup atomic_uint visible[2];
+    uint slot=lane.y*tile.x+lane.x;
+    if(slot<2)atomic_store_explicit(&visible[slot],0u,memory_order_relaxed);
+    if(slot<vertexCount)vertices[slot]=craneProject(craneVertices[slot],bend);
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(slot<faceCount){
+        float2 stepSize=float2(f.aspect,-1.f)/(float2(size)*scale);
+        float2 base=paper-float2(lane)*stepSize;
+        float2 end=base+float2(tile-1)*stepSize;
+        float2 lo=min(base,end)-.0001f,hi=max(base,end)+.0001f;
+        uint3 ids=craneFaces[slot].vertices;
+        float4 a=vertices[ids.x],b=vertices[ids.y],c=vertices[ids.z];
+        float2 u=craneShadowPoint(a),v=craneShadowPoint(b),w=craneShadowPoint(c);
+        bool paperHit=all(max(a.xy,max(b.xy,c.xy))>=lo-cellRadius) &&
+                      all(min(a.xy,min(b.xy,c.xy))<=hi+cellRadius);
+        bool shadowHit=all(max(u,max(v,w))>=lo-.047f) && all(min(u,min(v,w))<=hi+.047f);
+        if(paperHit || shadowHit)
+            atomic_fetch_or_explicit(&visible[slot/32],1u<<(slot%32),memory_order_relaxed);
+    }
+    threadgroup_barrier(mem_flags::mem_threadgroup);
+    if(any(i>=size))return;
 
     float noise = craneNoise(i);
     float2 pool = (screen - float2(-.21, -.16)) * float2(.80, 2.10);
@@ -190,17 +218,15 @@ kernel void craneCells(texture2d<half, access::write> cells [[texture(0)]],
     float shadow = 0.0;
 
     if (objectArea || shadowArea) {
-        constexpr uint vertexCount = sizeof(craneVertices) / sizeof(craneVertices[0]);
-        constexpr uint faceCount = sizeof(craneFaces) / sizeof(craneFaces[0]);
-        float4 vertices[vertexCount];
-        for (uint j = 0; j < vertexCount; ++j) {
-            vertices[j] = craneProject(craneVertices[j], bend);
-        }
-
         float3 lightWorld = normalize(float3(-craneShadowDirection, 1.0));
         float3 light = float3(dot(lightWorld, craneRight), dot(lightWorld, craneUp),
                               dot(lightWorld, craneView));
-        for (uint j = 0; j < faceCount; ++j) {
+        // Iterate in the same order even when two faces have equal depth.
+        uint bits=atomic_load_explicit(&visible[0],memory_order_relaxed);
+        uint tail=atomic_load_explicit(&visible[1],memory_order_relaxed);
+        while (bits || tail) {
+            uint j=bits?ctz(bits):32+ctz(tail);
+            if(bits)bits&=bits-1;else tail&=tail-1;
             CraneFace face = craneFaces[j];
             float4 a = vertices[face.vertices.x];
             float4 b = vertices[face.vertices.y];

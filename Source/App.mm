@@ -138,6 +138,9 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(_testing) return;
     if(!_controls){
         _controls=[BloomControls new];
+        if(!_controls)return;
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(panelClosed:)
+            name:NSWindowWillCloseNotification object:_controls];
         __weak Bloom *owner=self;
         _controls.choose=^(NSInteger tag) {
             NSMenuItem *selection=[NSMenuItem new]; selection.tag=tag;
@@ -155,6 +158,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [_controls makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
     [self refresh]; [self paint:YES];
+}
+- (void)panelClosed:(NSNotification *)note {
+    if(note.object!=_controls)return;
+    [NSNotificationCenter.defaultCenter removeObserver:self name:NSWindowWillCloseNotification object:_controls];
+    _controls=nil; // release the preview renderer and its caches
+    [self refresh];
 }
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)sender hasVisibleWindows:(BOOL)flag {
     [self showControls:nil]; return NO;

@@ -4,6 +4,7 @@
 #import "Playback.hpp"
 #import "Catalog.hpp"
 #include "Density.hpp"
+#include "Scroll.hpp"
 #import <QuartzCore/QuartzCore.h>
 #import <IOSurface/IOSurface.h>
 #import <objc/runtime.h>
@@ -88,7 +89,7 @@ static NSMutableDictionary *slots, *bindings;
 static BOOL asleep,locked,paused,hideInkButterfly;
 static float light=1;
 static Density densities;
-static int wavePercent=defaultWavePercent;
+static int wavePercent=defaultWavePercent, dragonPanel=defaultDragon;
 static Playback transport;
 static ink::Session inkSession;
 // Only the system surface drives the flight. Remote snapshots and a fresh
@@ -205,6 +206,7 @@ static const double interval=1./24;
 - (FrameSample)sample {
     double now=CACurrentMediaTime();
     [_renderer setDensity:densities.get(_scene->mode) forMode:_scene->mode]; _renderer.wavePercent=wavePercent;
+    _renderer.dragonPanel=dragonPanel;
     auto frame=transport.frame(now,_scene->period);
     if(_scene->mode==Mode::Inkwell){
         auto f=_preview?ink::Frame{84,0,0,0}:inkSession.frame(now);
@@ -303,6 +305,7 @@ static void beginObserving() {
     }
     if([defaults objectForKey:@"wavePercent"])
         wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
+    dragonPanel=scroll::select(int([defaults integerForKey:@"dragonPanel"]));
     hideInkButterfly=[defaults boolForKey:@"hideInkButterfly"];
     inkSession.speed(CACurrentMediaTime(),renderSpeed);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
@@ -327,14 +330,14 @@ static void beginObserving() {
             os_log(journal,"lock notification=%d",locked);
         }];
     }
-    [dc addObserverForName:@"local.asciibloom.wallpaper.probe" object:nil queue:main usingBlock:^(NSNotification *n){
+    [dc addObserverForName:@"local.asciibloom.wallpaper.probe" object:nil queue:main usingBlock:^(NSNotification *){
         for(OrbitSurface *s in bindings.allValues) [s reportDesktop];
     }];
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
-        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns(),hidden=0;unsigned bits=densities.bits;
-        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u,%d",&base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden);
-        if(fields<4 || strength<0 || strength>100 || (fields>=8 && hidden!=0 && hidden!=1) ||
+        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns(),hidden=0,chapter=dragonPanel;unsigned bits=densities.bits;
+        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u,%d,%d",&base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden,&chapter);
+        if(fields<4 || (fields>=9 && scroll::select(chapter)!=chapter) || strength<0 || strength>100 || (fields>=8 && hidden!=0 && hidden!=1) ||
             !std::isfinite(base) || fabs(base)>1e10 || !std::isfinite(anchor) || fabs(anchor-CACurrentMediaTime())>10 ||
             !(rate==0 || rate==.5 || rate==1 || rate==1.5) || !(lum>=.5 && lum<=1.35)) return;
         BOOL butterflyChanged=fields>=8 && hideInkButterfly!=BOOL(hidden);
@@ -349,6 +352,10 @@ static void beginObserving() {
         if(fields>=5 && strength!=wavePercent) {
             wavePercent=strength;
             [NSUserDefaults.standardUserDefaults setInteger:strength forKey:@"wavePercent"];
+        }
+        if(fields>=9 && chapter!=dragonPanel){
+            dragonPanel=chapter;
+            [defaults setInteger:dragonPanel forKey:@"dragonPanel"];
         }
         if(butterflyChanged) {
             hideInkButterfly=BOOL(hidden);
@@ -523,7 +530,7 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=5)return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=std::size(::catalog))return 5;
     [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
     if(![s snapshot])return 7;
     [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
@@ -544,8 +551,17 @@ int BloomProbe(id catalog) {
     if(![s snapshot])return 14;
     [s apply:@{@"scene":@"inkwell",@"presentationMode":@"default"}];
     if(![s snapshot])return 15;
+    for(int k=1;k<=dragonCount;k++){
+        dragonPanel=k;
+        [s apply:@{@"scene":@"dragons",@"presentationMode":k%2?@"locked":@"default"}];
+        if(![s snapshot] || s.renderer.dragonPanel!=k)return 16;
+    }
+    for(NSString *stage in @[@"idle",@"locked",@"default"]){
+        [s apply:@{@"scene":@"crane",@"presentationMode":stage}];
+        if(![s snapshot])return 17;
+    }
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"Five picker entries and Orbit / Kanagawa / Starry / Sunrise / Inkwell / Orbit snapshot sequence OK");
+    NSLog(@"Seven picker entries and Orbit / Kanagawa / Starry / Sunrise / Inkwell / Dragons (9 chapters) / Crane / Orbit snapshot sequence OK");
     return 0;
 }

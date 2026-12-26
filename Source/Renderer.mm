@@ -3,6 +3,7 @@
 #import <CoreText/CoreText.h>
 #include "Scene.hpp"
 #include "InkButterfly.hpp"
+#include "Paper.inc"
 
 struct Settings { float width, mode, brightness, spare; };
 // Keep the scalar layout in sync with Grid in Ink.metal.
@@ -46,6 +47,9 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 
 @implementation Renderer {
     Scene _scene;
+    PaperState *_paper;
+    NSString *_paperRoot;
+    int _paperLevel[2];
     NSString *_inkRoot;
     NSData *_pool;
     id<MTLComputePipelineState> _poolCells, _surge;
@@ -131,6 +135,9 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         if(!_grid) NSLog(@"Fixed grid unavailable, using rectangles: %@",error);
     }
     _inkColumns=864;
+    _paperRoot=[path stringByDeletingLastPathComponent];
+    _paperLevel[0]=_paperLevel[1]=1;
+    _dragonPanel=defaultDragon;
     _inkRoot=[path isEqual:@"Source/Ink.metal"]?@"Assets/Inkwell":[path stringByDeletingLastPathComponent];
     id<MTLFunction> kernel=[lib newFunctionWithName:@"poolCells"];
     if(kernel){
@@ -145,22 +152,55 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if (!_atlas) return nil;
     return self;
 }
+// All three drawing paths share presentation, back pressure and error
+// reporting. Only the off-screen tools wait for a completed frame.
+- (BOOL)submit:(id<MTLCommandBuffer>)cmd drawable:(id<CAMetalDrawable>)drawable {
+    if(drawable)[cmd presentDrawable:drawable];
+    dispatch_semaphore_t sem=_freeFrames;
+    [cmd addCompletedHandler:^(id<MTLCommandBuffer> done){
+        if(done.error)NSLog(@"ASCII Bloom: %@",done.error);
+        dispatch_semaphore_signal(sem);
+    }];
+    [cmd commit];_draws++;
+    if(drawable)return YES;
+    [cmd waitUntilCompleted];
+#ifdef BLOOM_METRICS
+    _lastGPUTime=cmd.GPUEndTime-cmd.GPUStartTime;
+#endif
+    return !cmd.error;
+}
 #include "Inkwell.inc"
+#ifdef BLOOM_PAPER_TEST
+- (id<MTLTexture>)testCells { return [_paper testCells]; }
+#endif
 - (void)setWideDisc:(BOOL)on { _scene.setWideDisc(on); }
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode {
     int level=std::clamp<int>(int(index),0,3);
-    if(mode==Mode::Inkwell)_inkColumns=576+144*level;
+    if(isPaper(mode))_paperLevel[mode==Mode::Crane]=level;
+    else if(mode==Mode::Inkwell)_inkColumns=576+144*level;
     else _scene.density(mode,level);
 }
 - (void)setOrbitDensity:(int)columns { _scene.setOrbitDensity(columns); }
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
+    if(isPaper(mode)){
+        if(!_paper) _paper=[[PaperState alloc] initWithDevice:_device root:_paperRoot];
+        id<MTLCommandBuffer> cmd=[_queue commandBuffer];
+        BOOL ok=cmd && [_paper encode:cmd target:target atlas:_atlas
+            mode:mode level:_paperLevel[mode==Mode::Crane] panel:int(_dragonPanel)
+            time:time brightness:brightness look:_atmosphere];
+        if(!ok){dispatch_semaphore_signal(_freeFrames);return NO;}
+        return [self submit:cmd drawable:drawable];
+    }
     Settings settings={1080.f*target.width/target.height,float(mode),brightness,0.f};
     if(mode==Mode::Inkwell){
-        BOOL ok=[self pool:target drawable:drawable time:time settings:settings];
-        if(!ok)dispatch_semaphore_signal(_freeFrames);
-        return ok;
+        id<MTLCommandBuffer> cmd=[_queue commandBuffer];
+        if(!cmd || ![self pool:target command:cmd time:time settings:settings]){
+            dispatch_semaphore_signal(_freeFrames);
+            return NO;
+        }
+        return [self submit:cmd drawable:drawable];
     }
     if(mode==Mode::BlackHole) settings.spare=_scene.shadow(settings.width);
     if(mode==Mode::Kanagawa) _scene.setWavePercent(int(_wavePercent));
@@ -233,14 +273,6 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         [enc drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:count];
     }
     [enc endEncoding];
-    if(drawable) [cmd presentDrawable:drawable];
-    dispatch_semaphore_t sem=_freeFrames;
-    [cmd addCompletedHandler:^(id<MTLCommandBuffer> completed) {
-        if(completed.error) NSLog(@"%@",completed.error);
-        dispatch_semaphore_signal(sem);
-    }];
-    [cmd commit]; _draws++;
-    if(!drawable) { [cmd waitUntilCompleted]; return !cmd.error; }
-    return YES;
+    return [self submit:cmd drawable:drawable];
 }
 @end

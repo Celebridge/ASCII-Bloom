@@ -2,7 +2,7 @@
   <img src="Preview/Icon.png" width="100" alt="ASCII Bloom pixel black hole">
 </p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">Five animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
+<p align="center">Seven animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>Download for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -10,11 +10,13 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-| [The Starry Night](Docs/Starry.md) | [The Great Wave](Docs/Kanagawa.md) |
+| [Nine Dragons](Docs/Paper.md#nine-dragons) | [Paper Crane](Docs/Paper.md#paper-crane) |
 | --- | --- |
+| ![A dragon surfaces between curling waves of silver characters](Preview/Dragons.webp) | ![Light crosses the folds of an origami crane](Preview/Crane.webp) |
+| **[The Starry Night](Docs/Starry.md)** | **[The Great Wave](Docs/Kanagawa.md)** |
 | ![Two currents curl through Van Gogh’s night sky](Preview/Starry.gif) | ![Hokusai’s crest sways above three boats and Mount Fuji](Preview/Kanagawa.gif) |
 
-Choose a wallpaper in **ASCII Bloom** and set its **Density**. Each of the five scenes remembers its own setting. Try a sparse grid to see the characters or a finer one to bring out brushwork and ripples.
+Choose a wallpaper in **ASCII Bloom** and set its **Density**. Each of the seven scenes remembers its own setting. Try a sparse grid to see the characters or a finer one to bring out brushwork and ripples.
 
 In The Starry Night, The Great Wave and Impression, Sunrise, select **Print frame** to see the original composition at the golden ratio of the loop, ten seconds in at normal speed.
 
@@ -26,11 +28,11 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All five native scenes have passed extension snapshot tests. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All seven scenes passed extension snapshot tests on macOS 27.3. The two new scenes have not been tested through a physical lock and unlock. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use any of the five wallpapers on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use any of the seven wallpapers on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
@@ -40,7 +42,13 @@ On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. 
 
 All four density settings support the flight on a 16:9 display.
 
-## Five scenes
+## Seven scenes
+
+**[Nine Dragons](Docs/Paper.md#nine-dragons)** opens Chen Rong’s handscroll at the seventh dragon. Follow its whiskers to the breaking wave, then watch the eddy on the left. The chapter menu lets you stay with any of the [nine views](Docs/Paper.md#九龙图). Each one runs for 36 seconds. [Artwork and source](ARTWORKS.md#nine-dragons--九龙图)
+
+**[Paper Crane](Docs/Paper.md#paper-crane)** is an original folded-paper model. A breeze flexes the wings and shifts the shadow on the dark table. Every 24 seconds, a strip of light crosses the folds. Three breezes make one full loop.
+
+[Look closely at the dragon’s whiskers](Preview/Dragon-detail.png) · [Download the full motion previews](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
 
 **[Mid-Autumn](Assets/Inkwell/README.md)** traces 22 characters in three columns, beginning on the right. Unlock to watch the brush push water aside. The finished scroll stays until you lock your Mac, when water rushes in from the lower right and carries the ink away. A small ink butterfly rests at the lower left after the last stroke. Toggle **Show butterfly** in the controls or menu bar to keep just the calligraphy. Select **Full scroll** to see the completed work.
 
@@ -58,7 +66,7 @@ All four density settings support the flight on a 16:9 display.
 
 ## Controls
 
-- Orbit and Mid-Autumn show column presets. The three paintings offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
+- Orbit, Mid-Autumn, Nine Dragons and Paper Crane show column presets for 16:9 displays. The other three paintings offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
 - Change speed and brightness, pause, or enable **Open at login**. Login launch is opt-in.
 - Closing the controls keeps the app running. Quitting removes the desktop overlay. A wallpaper chosen in System Settings can keep running independently.
 - Rendering is local. The app does not need an account, network service, camera, screen recording or keystroke access. It reads the system wallpaper selection to avoid drawing twice.
@@ -80,7 +88,7 @@ Move the resulting **ASCII Bloom.app** to Applications before opening it. Keep o
 BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 ```
 
-Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
+Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. Use `./Tests/paper.sh` to check all nine views, the crane and scene switching, or `./Tests/bench.sh` for off-screen timings. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
 
 ## Upgrade or uninstall
 

@@ -14,5 +14,7 @@ inline constexpr SceneSpec catalog[]={
     {Mode::Kanagawa,"kanagawa","神奈川冲浪里","Kanagawa",wavePeriod},
     {Mode::Starry,"starry","星月夜","Starry",wavePeriod},
     {Mode::Sunrise,"sunrise","日出·印象","Sunrise",wavePeriod},
-    {Mode::Inkwell,"inkwell","中秋帖","Inkwell",88}
+    {Mode::Inkwell,"inkwell","中秋帖","Inkwell",88},
+    {Mode::Dragons,"dragons","九龙图","Dragons",dragonPeriod},
+    {Mode::Crane,"crane","纸鹤","Crane",cranePeriod}
 };

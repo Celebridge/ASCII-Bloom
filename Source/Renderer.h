@@ -17,8 +17,14 @@
 - (void)setWideDisc:(BOOL)on;
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode;
 - (void)setOrbitDensity:(int)columns;
-@property(nonatomic,assign) NSInteger wavePercent, inkColumns;
+@property(nonatomic,assign) NSInteger wavePercent, inkColumns, dragonPanel;
 @property(nonatomic, readonly) NSUInteger draws;
+#ifdef BLOOM_PAPER_TEST
+- (id<MTLTexture>)testCells;
+#endif
+#ifdef BLOOM_METRICS
+@property(nonatomic,readonly) double lastGPUTime;
+#endif
 #ifdef BLOOM_GRID_TEST
 @property(nonatomic,assign) BOOL forceRectangles;
 @property(nonatomic,readonly) BOOL usedGrid;

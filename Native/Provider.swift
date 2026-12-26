@@ -75,6 +75,12 @@ private struct Catalog: Encodable {
             case "inkwell":
                 sceneName = "Mid-Autumn"
                 description = isChinese ? "墨池 · 行草" : "Calligraphy in a pool of ASCII"
+            case "dragons":
+                sceneName = "Nine Dragons"
+                description = isChinese ? "陈容 · 九景可在应用内切换" : "Chen Rong · Nine views available in the app"
+            case "crane":
+                sceneName = "Paper Crane"
+                description = isChinese ? "ASCII Bloom · 纸上的光" : "ASCII Bloom · Light across folded paper"
             case "starry":
                 sceneName = "The Starry Night"
                 description = isChinese ? "梵高 · 固定字符网格" : "Van Gogh · Fixed ASCII grid"
@@ -87,6 +93,9 @@ private struct Catalog: Encodable {
                                 name: name, localizedDescription: description, thumbnail: image)
             items.append(Item(id: id, localizedName: name, thumbnail: image, choice: choice, sortOrder: items.count))
         }
+        #if BLOOM_PROBE
+        guard items.count == BloomScenes().count else { return nil }
+        #endif
         guard !items.isEmpty else { return nil }
         let panel = Panel(groups: [Section(items: items)])
         let encoder = NSKeyedArchiver(requiringSecureCoding: true)

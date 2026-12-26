@@ -8,6 +8,7 @@
 #include "Catalog.hpp"
 #import <os/log.h>
 #include "Density.hpp"
+#include "Scroll.hpp"
 
 @interface DesktopWindow : NSWindow
 @property(nonatomic,strong) NSNumber *displayNumber;
@@ -29,7 +30,7 @@
 @implementation Bloom {
     NSStatusItem *_status;
     BloomControls *_controls;
-    NSMenuItem *_pause,*_print,*_inkButterfly;
+    NSMenuItem *_pause,*_print,*_inkButterfly,*_chapters;
     NSMutableArray<DesktopWindow *> *_windows;
     NSTimer *_timer,*_poll;
     Playback _clock;
@@ -47,7 +48,7 @@
     Mode _mode;
     double _elapsed, _lastTick;
     Density _density;
-    NSInteger _speed, _brightness, _wavePercent;
+    NSInteger _speed, _brightness, _wavePercent, _dragonPanel;
     int _testFailures;
 }
 
@@ -61,6 +62,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [prefs registerDefaults:@{@"tempo":@1,@"light":@1}];
     [prefs registerDefaults:@{@"wavePercent":@(defaultWavePercent)}];
     _wavePercent=_testing?defaultWavePercent:std::clamp<NSInteger>([prefs integerForKey:@"wavePercent"],0,100);
+    _dragonPanel=_testing?defaultDragon:scroll::select(int([prefs integerForKey:@"dragonPanel"]));
     _hideInkButterfly=!_testing && [prefs boolForKey:@"hideInkButterfly"];
     NSInteger packed=[prefs integerForKey:@"sceneDensities"];
     if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=unsigned(packed);
@@ -122,10 +124,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)syncPanel {
     _print.hidden=!isPainting(_mode);
+    _chapters.hidden=_mode!=Mode::Dragons;
+    [_controls setDragonPanel:_dragonPanel];
     _inkButterfly.hidden=_mode!=Mode::Inkwell;
     _inkButterfly.state=_hideInkButterfly?NSControlStateValueOff:NSControlStateValueOn;
     [_controls setDensity:_density.get(_mode) forMode:_mode];
-    _print.title=_mode==Mode::Inkwell?BloomText(@"全卷定格",@"Freeze completed scroll"):BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%");
+    _print.title=_mode==Mode::Inkwell?BloomText(@"全卷定格",@"Freeze completed scroll"):_mode==Mode::Crane?BloomText(@"折光定格",@"Still light"):BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%");
     [_controls setHideInkButterfly:_hideInkButterfly];
     [_controls setWavePercent:_wavePercent];
     [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:[self allNative]];
@@ -189,6 +193,12 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self item:BloomText(@"星月夜",@"The Starry Night") action:@selector(change:) tag:14 menu:menu];
     [self item:BloomText(@"日出·印象",@"Impression, Sunrise") action:@selector(change:) tag:15 menu:menu];
     [self item:BloomText(@"中秋帖",@"Mid-Autumn") action:@selector(change:) tag:16 menu:menu];
+    [self item:BloomText(@"九龙图",@"Nine Dragons") action:@selector(change:) tag:17 menu:menu];
+    [self item:BloomText(@"纸鹤",@"Paper Crane") action:@selector(change:) tag:18 menu:menu];
+    _chapters=[self item:BloomText(@"九龙图取景",@"Choose a Chapter") action:NULL tag:0 menu:menu];
+    _chapters.submenu=[NSMenu new];
+    NSArray *titlesByChapter=chapterTitles();
+    for(int j=0;j<dragonCount;j++)[self item:titlesByChapter[j] action:@selector(change:) tag:51+j menu:_chapters.submenu];
     _inkButterfly=[self item:BloomText(@"显示墨蝶",@"Show butterfly") action:@selector(toggleButterfly:) tag:0 menu:menu];
     NSMenuItem *density=[self item:BloomText(@"字符密度",@"Character Density") action:NULL tag:0 menu:menu];
     density.submenu=[NSMenu new];
@@ -214,7 +224,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         if(item.submenu) [self syncChecks:item.submenu];
         if(item.tag>=40&&item.tag<=43)item.title=densityLabels(_mode)[item.tag-40];
         if(item.tag>=10)
-            item.state=(item.tag==10+int(_mode) || item.tag==20+_speed || item.tag==30+_brightness || item.tag==40+_density.get(_mode))
+            item.state=(item.tag==10+int(_mode) || item.tag==20+_speed || item.tag==30+_brightness || item.tag==40+_density.get(_mode) || item.tag==50+_dragonPanel)
                       ? NSControlStateValueOn : NSControlStateValueOff;
     }
 }
@@ -222,6 +232,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     switch(item.tag/10) {
         case 1: _mode=restoredMode(int(item.tag-10)); break;
         case 2: _speed=item.tag%10; break;
+        case 5: _dragonPanel=scroll::select(int(item.tag-50)); break;
         case 4: _density.set(_mode,int(item.tag%10)); break;
         case 3: _brightness=item.tag%10; break;
     }
@@ -229,6 +240,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
         NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
         [prefs setInteger:int(_mode) forKey:@"scene"];
         [prefs setInteger:_density.bits forKey:@"sceneDensities"];
+        [prefs setInteger:_dragonPanel forKey:@"dragonPanel"];
         [prefs setInteger:_speed forKey:@"tempo"];
         [prefs setInteger:_brightness forKey:@"light"];
     }
@@ -260,7 +272,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(!isPainting(_mode))return;
     _paused=YES;
     if(_mode==Mode::Inkwell){ _ink.hold(CACurrentMediaTime());_ink.speed(CACurrentMediaTime(),0); }
-    _clock.sync(_mode==Mode::Inkwell?78.:waveKeySecond,CACurrentMediaTime(),0.);
+    _clock.sync(stillSecond(_mode),CACurrentMediaTime(),0.);
     _pause.title=BloomText(@"继续播放",@"Play");
     [self syncPanel]; [self pushPlayback]; [self refresh]; [self paint:YES];
 }
@@ -284,7 +296,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 - (void)pushPlayback {
     if(_testing) return;
     double now=CACurrentMediaTime(); _lastPush=now;
-    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits,int(_hideInkButterfly)];
+    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d,%ld",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits,int(_hideInkButterfly),(long)_dragonPanel];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
 }
 // The system store records intent. A relaunched app can cause macOS to
@@ -433,7 +445,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(_asleep) return;
     float instant=_elapsed;
     if(_mode==Mode::BlackHole || isPainting(_mode)) {
-        instant=_clock.frame(CACurrentMediaTime(),_mode==Mode::Inkwell?88.:(isPainting(_mode)?wavePeriod:orbitSeconds)).seconds;
+        instant=_clock.frame(CACurrentMediaTime(),scenePeriod(_mode)).seconds;
     }
     ink::Frame inkFrame{};
     if(_mode==Mode::Inkwell){
@@ -456,6 +468,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
             look.trip=_flight.frame(CACurrentMediaTime());
             view.renderer.atmosphere=look;
         }
+        view.renderer.dragonPanel=_dragonPanel;
         view.renderer.inkFrame=inkFrame;
         view.renderer.hideInkButterfly=_hideInkButterfly;
         [view.renderer setDensity:_density.get(_mode) forMode:_mode]; view.renderer.wavePercent=_wavePercent;
@@ -534,10 +547,18 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self toggle:nil];
     if(_timer || !_paused) _testFailures++;
     if(_mode!=Mode::BlackHole || [_status.menu itemWithTag:12].state!=NSControlStateValueOn) _testFailures++;
-    for(int scene=2;scene<=int(Mode::Inkwell);scene++) {
+    for(int scene=2;scene<=int(Mode::Crane);scene++) {
         [self change:[_status.menu itemWithTag:10+scene]];
         if(int(_mode)!=scene || [_status.menu itemWithTag:10+scene].state!=NSControlStateValueOn) _testFailures++;
     }
+    for(int chapter:{1,9,defaultDragon}){
+        [self change:[_status.menu itemWithTag:17]];
+        [self change:[_chapters.submenu itemWithTag:50+chapter]];
+        if(_dragonPanel!=chapter || _chapters.hidden)_testFailures++;
+        [self freezePrint:nil];
+        if(fabs(_clock.frame(CACurrentMediaTime(),dragonPeriod).seconds-stillSecond(_mode))>.0001)_testFailures++;
+    }
+    [self change:[_status.menu itemWithTag:16]];
     [self freezePrint:nil];
     if(!_paused || _clock.frame(CACurrentMediaTime(),88).seconds!=78) _testFailures++;
     [self toggle:nil];
@@ -548,7 +569,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)endTest {
     Canvas *view=(Canvas *)_windows.firstObject.contentView;
-    NSLog(@"Orbit, Kanagawa, Starry, Sunrise and Mid-Autumn, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
+    NSLog(@"Seven scenes, chapter selection, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
           (unsigned long)view.renderer.draws,_testFailures);
     if(_testFailures) exit(3);
     [self quit:nil];

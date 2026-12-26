@@ -1,6 +1,6 @@
 <p align="center"><img src="Preview/Icon.png" width="100" alt="ASCII Bloom 像素黑洞"></p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">五幅 Mac 桌面与锁屏动态墙纸。星空旋转，海浪起伏，墨随水散，字符留在原地。</p>
+<p align="center">七幅 Mac 桌面与锁屏动态墙纸。龙须拂过浪尖，光掠过纸翼，字符留在原地。</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>下载 Apple 芯片版</strong></a> ·
   <a href="README.md">English</a> ·
@@ -8,8 +8,10 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-| [星月夜](Docs/Starry.md) | [神奈川冲浪里](Docs/Kanagawa.md) |
+| [九龙图](Docs/Paper.md#九龙图) | [纸鹤](Docs/Paper.md#纸鹤) |
 | --- | --- |
+| ![龙须贴着浪尖，涡心卷起银色水纹](Preview/Dragons.webp) | ![一道光沿着纸鹤的翅膀掠过](Preview/Crane.webp) |
+| **[星月夜](Docs/Starry.md)** | **[神奈川冲浪里](Docs/Kanagawa.md)** |
 | ![两股风沿着梵高的笔触卷入星空](Preview/Starry.gif) | ![富士山前，巨浪轻摆，三条船在浪下起伏](Preview/Kanagawa.gif) |
 
 在控制窗口或菜单栏调整**字符密度**，每幅作品都会单独记住上次的选择。想看清组成画面的字符，可以把密度调低。想看清笔锋、漩涡和水纹，可以把密度调高。
@@ -24,11 +26,11 @@
 
 ## 安装与启用
 
-安装包适用于 **Apple 芯片 Mac**。此前的黑洞、《神奈川冲浪里》和《星月夜》已在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞和《星月夜》实测过锁屏与解锁，黑洞还测试了熄屏唤醒。五种原生场景均通过扩展快照测试。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 26 上验证。系统更新可能影响兼容性。
+安装包适用于 **Apple 芯片 Mac**。此前的黑洞、《神奈川冲浪里》和《星月夜》已在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞和《星月夜》实测过锁屏与解锁，黑洞还测试了熄屏唤醒。七幅作品均已在 macOS 27.3 上通过原生扩展快照测试。《九龙图》和《纸鹤》尚未进行真实锁屏与解锁测试。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 26 上验证。系统更新可能影响兼容性。
 
 1. 从 [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest) 下载 arm64 版 DMG，打开后把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
 2. 从「应用程序」打开应用，桌面即可播放。点 Dock 图标重新打开控制窗口，也可以点菜单栏中的小黑洞。
-3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择五幅作品中的一幅。再点「屏幕保护程序 → 自定义」，选择同一张画。使用期间请把应用留在「应用程序」中。
+3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择七幅作品中的一幅。再点「屏幕保护程序 → 自定义」，选择同一张画。使用期间请把应用留在「应用程序」中。
 
 **关于签名**　当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
@@ -38,7 +40,13 @@
 
 在 16:9 屏幕上，四档密度都可看到这段飞行。
 
-## 五幅作品
+## 七幅作品
+
+**[九龙图](Docs/Paper.md#九龙图)** 取自南宋陈容的手卷。默认停在第七景「逐浪」，龙须轻挑，左下方的水线旋入涡心。点控制窗口里的景名，或从菜单栏打开「九龙图取景」，可以在[九个取景](Docs/Paper.md#九龙图)之间切换。每景循环 36 秒，选好后一直停在这一景。[底本与出处](ARTWORKS.md#nine-dragons--九龙图)
+
+**[纸鹤](Docs/Paper.md#纸鹤)** 是 ASCII Bloom 原创的折纸作品。光沿着翅膀走过，桌面上的影子随纸尖轻动。每 24 秒一阵风，三阵风合成一次完整循环。
+
+[放大看龙须上的字符](Preview/Dragon-detail.png) · [下载两幅作品的完整动态预览](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.9.0)
 
 **[中秋帖](Assets/Inkwell/README.md)** 从右向左写下三行二十二字。解锁时落笔，笔锋推开水面，收笔后保留全卷。锁屏时，水从右下方涌入，带走纸上的墨迹。最后一字收笔后，左下角会画出一只静止的墨蝶。可在控制窗口或菜单栏取消勾选「显示墨蝶」，只留书法。点击「全卷定格」可以直接欣赏写完的作品。
 
@@ -56,7 +64,7 @@
 
 ## 控制窗口
 
-- 黑洞与《中秋帖》可按列数切换密度。三幅画提供「疏、标准、密、极密」四档。
+- 黑洞、《中秋帖》《九龙图》和《纸鹤》可按 16:9 屏幕的列数选择密度。其余三幅画提供「疏、标准、密、极密」四档。
 - 控制窗口可以切换场景、调整速度和亮度、暂停播放。登录启动默认不主动开启，由你决定。
 - 关闭窗口后应用继续运行。退出应用会移除它绘制的桌面窗口，已在系统设置中选定的墙纸仍可以由系统继续播放。
 - 动画在本机生成，无需账号、联网服务、摄像头、录屏或键盘监听。应用只读检查系统墙纸选择，避免重复绘制。
@@ -86,4 +94,4 @@ BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 
 尚未验证冷启动后的首次登录画面、多用户切换和多台显示器分别配置墙纸的情况。若遇到问题，欢迎[提交反馈](https://github.com/Celebridge/ASCII-Bloom/issues/new)。
 
-代码采用 [MIT 许可](LICENSE)，© 2026 Celebridge。三幅画的数字底本和扩图说明见[美术作品来源](ARTWORKS.md)。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。
+代码采用 [MIT 许可](LICENSE)，© 2026 Celebridge。各作品的数字底本和扩图说明见[美术作品来源](ARTWORKS.md)。部分通信协议声明改编自 [Driftwood](https://github.com/iamEvanYT/driftwood)，感谢 [Aerial](https://aerialscreensaver.github.io/developers/) 分享的技术资料。详见[第三方许可](THIRD_PARTY_NOTICES.md)。

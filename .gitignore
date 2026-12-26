@@ -29,3 +29,9 @@ Preview/*
 !Preview/Sunrise.gif
 !Preview/Inkwell.png
 SunriseSite.plist
+!Preview/Dragons.webp
+!Preview/Crane.webp
+!Preview/Dragon-detail.png
+!Preview/Scroll/
+Preview/Scroll/*
+!Preview/Scroll/*.webp

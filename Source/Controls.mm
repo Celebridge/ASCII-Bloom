@@ -29,6 +29,7 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     NSTextField *_description,*_loginHint;
     NSButton *_pause,*_print,*_inkButterfly;
     NSSlider *_swellSlider;
+    NSPopUpButton *_chapter;
     NSTextField *_amplitude;
     NSSwitch *_login;
     Mode _mode;
@@ -55,18 +56,23 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _renderer=[[Renderer alloc] initWithDevice:device shader:[NSBundle.mainBundle pathForResource:@"Ink" ofType:@"metal"]];
     if(!_renderer) return nil;
 
-    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"日出",@"Sunrise"),BloomText(@"中秋帖",@"Ink")]
-                 rect:NSMakeRect(21,253,422,30) name:BloomText(@"动画场景",@"Scene")];
-    _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,251,116,34),self,@selector(freeze:));
+    _scene=[self segments:@[BloomText(@"黑洞",@"Orbit"),BloomText(@"神奈川",@"Wave"),BloomText(@"星月夜",@"Starry"),BloomText(@"日出",@"Sunrise"),BloomText(@"中秋帖",@"Ink"),BloomText(@"九龙图",@"Dragons"),BloomText(@"纸鹤",@"Crane")]
+                 rect:NSMakeRect(21,258,662,30) name:BloomText(@"动画场景",@"Scene")];
+    _print=actionButton(body,BloomText(@"原作定格",@"Print frame"),NSMakeRect(451,215,116,34),self,@selector(freeze:));
     _print.toolTip=BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
-    _pause=actionButton(body,@"",NSMakeRect(570,251,113,34),self,@selector(toggle:));
-    _description=textField(body,@"",NSMakeRect(25,225,655,20),13,YES);
+    _pause=actionButton(body,@"",NSMakeRect(570,215,113,34),self,@selector(toggle:));
+    _description=textField(body,@"",NSMakeRect(25,222,415,20),13,YES);
     _inkButterfly=[NSButton checkboxWithTitle:BloomText(@"显示墨蝶",@"Show butterfly") target:self action:@selector(toggleButterfly:)];
-    _inkButterfly.frame=NSMakeRect(514,224,168,22);
+    _inkButterfly.frame=NSMakeRect(288,221,154,22);
     [body addSubview:_inkButterfly];
-    _amplitude=textField(body,@"",NSMakeRect(322,226,147,20),12);
+    _chapter=[[NSPopUpButton alloc] initWithFrame:NSMakeRect(249,218,194,28) pullsDown:NO];
+    [_chapter addItemsWithTitles:chapterTitles()];
+    _chapter.target=self;_chapter.action=@selector(pickChapter:);
+    _chapter.accessibilityLabel=BloomText(@"九龙图取景",@"Nine Dragons chapter");
+    [body addSubview:_chapter];
+    _amplitude=textField(body,@"",NSMakeRect(193,222,111,20),12);
     _swellSlider=[NSSlider sliderWithValue:defaultWavePercent minValue:0 maxValue:100 target:self action:@selector(adjust:)];
-    _swellSlider.frame=NSMakeRect(463,224,218,22);
+    _swellSlider.frame=NSMakeRect(303,220,134,22);
     _swellSlider.continuous=YES;
     _swellSlider.accessibilityLabel=BloomText(@"主浪摆幅",@"Wave amplitude");
     _swellSlider.toolTip=BloomText(@"0% 固定主浪，100% 恢复初版摆幅。水纹独立流动。",@"0% holds the crest still. 100% restores the full sweep. Currents keep flowing.");
@@ -112,10 +118,17 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
 }
 - (void)setDensity:(NSInteger)value forMode:(Mode)mode {
     [_renderer setDensity:value forMode:mode];
-    _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole)?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
+    _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole||isPaper(mode))?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
     NSArray *labels=densityLabels(mode);
     for(int i=0;i<4;i++)[_density setLabel:labels[i] forSegment:i];
     _density.selectedSegment=value;
+}
+- (void)setDragonPanel:(NSInteger)value {
+    _renderer.dragonPanel=value;
+    [_chapter selectItemAtIndex:value-1];
+}
+- (void)pickChapter:(NSPopUpButton *)sender {
+    if(self.choose && sender.indexOfSelectedItem>=0)self.choose(51+sender.indexOfSelectedItem);
 }
 - (void)setWavePercent:(NSInteger)value {
     _renderer.wavePercent=value;
@@ -153,11 +166,12 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     BOOL wave=mode==Mode::Kanagawa;
     BOOL ink=mode==Mode::Inkwell;
     _print.hidden=!isPainting(mode);
-    _print.title=ink?BloomText(@"全卷定格",@"Full scroll"):BloomText(@"原作定格",@"Print frame");
+    _print.title=ink?BloomText(@"全卷定格",@"Full scroll"):mode==Mode::Crane?BloomText(@"折光定格",@"Still light"):BloomText(@"原作定格",@"Print frame");
     _print.toolTip=ink?_print.title:BloomText(@"定格在这一轮的 61.8034%",@"Freeze at 61.8034% of the cycle");
     _swellSlider.hidden=_amplitude.hidden=!wave;
     _inkButterfly.hidden=!ink;
-    _description.frame=NSMakeRect(25,225,wave?290:ink?480:655,20);
+    _chapter.hidden=mode!=Mode::Dragons;
+    _description.frame=NSMakeRect(25,222,wave?166:ink?258:mode==Mode::Dragons?222:mode==Mode::BlackHole?532:420,20);
     // Fit the entire print inside the wide preview window.
     CGFloat previewWidth=wave?390:(isPainting(mode)?466:704);
     if(_surface.frame.size.width!=previewWidth){
@@ -172,23 +186,28 @@ static NSButton *actionButton(NSView *parent, NSString *title, NSRect frame, id 
     _pause.title=paused?BloomText(@"继续",@"Play"):BloomText(@"暂停",@"Pause");
     _pause.image=[NSImage imageWithSystemSymbolName:paused?@"play.fill":@"pause.fill" accessibilityDescription:nil];
     _pause.imagePosition=NSImageLeft;
-    if(mode==Mode::Kanagawa)
+    NSString *host=native?BloomText(@"系统墙纸",@"System"):BloomText(@"桌面播放",@"Desktop");
+    if(mode==Mode::Dragons)
+        _description.stringValue=[NSString stringWithFormat:BloomText(@"九龙图  ·  陈容  ·  %@",@"Nine Dragons  ·  %@"),host];
+    else if(mode==Mode::Crane)
+        _description.stringValue=[NSString stringWithFormat:BloomText(@"纸鹤  ·  ASCII Bloom 原创  ·  %@",@"Paper Crane  ·  ASCII Bloom  ·  %@"),host];
+    else if(mode==Mode::Kanagawa)
         _description.stringValue=native ?
-          BloomText(@"神奈川冲浪里  ·  系统墙纸  ·  61.8% 原作帧",@"The Great Wave  ·  System  ·  61.8%") :
-          BloomText(@"神奈川冲浪里  ·  桌面  ·  61.8% 原作帧",@"The Great Wave  ·  Desktop  ·  61.8%");
+          BloomText(@"神奈川冲浪里  ·  系统",@"Great Wave  ·  System") :
+          BloomText(@"神奈川冲浪里  ·  桌面",@"Great Wave  ·  Desktop");
     else if(mode==Mode::Starry)
         _description.stringValue=native ?
           BloomText(@"星月夜  ·  梵高  ·  系统墙纸  ·  61.8% 原作帧",@"The Starry Night  ·  Van Gogh  ·  System wallpaper  ·  61.8%") :
-          BloomText(@"星月夜  ·  梵高  ·  仅桌面播放。可在系统墙纸和屏保中选用。",@"The Starry Night  ·  Desktop only. Also available in Wallpaper and Screen Saver.");
+          BloomText(@"星月夜  ·  梵高  ·  桌面播放  ·  61.8% 原作帧",@"The Starry Night  ·  Van Gogh  ·  Desktop  ·  61.8%");
     else if(mode==Mode::Sunrise)
         _description.stringValue=native ?
           BloomText(@"日出·印象  ·  莫奈  ·  系统墙纸  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  System wallpaper  ·  61.8%") :
           BloomText(@"日出·印象  ·  莫奈  ·  桌面播放  ·  61.8% 原作帧",@"Impression, Sunrise  ·  Monet  ·  Desktop  ·  61.8%");
     else if(mode==Mode::Inkwell)
-        _description.stringValue=[NSString stringWithFormat:BloomText(@"中秋帖  ·  %@  ·  %ld 列",@"Mid-Autumn  ·  %@  ·  %ld columns"),native?BloomText(@"系统墙纸",@"System wallpaper"):BloomText(@"桌面播放",@"Desktop"),(long)_renderer.inkColumns];
+        _description.stringValue=[NSString stringWithFormat:BloomText(@"中秋帖  ·  %@  ·  %ld 列",@"Mid-Autumn  ·  %@  ·  %ld"),host,(long)_renderer.inkColumns];
     else if(mode==Mode::BlackHole)
         _description.stringValue=native ? BloomText(@"系统墙纸已启用。锁屏时会自动调整光带亮度。",@"System wallpaper enabled. The light shifts as your Mac locks.") :
-            BloomText(@"当前只在桌面播放。在系统墙纸和屏幕保护程序中选择 ASCII Bloom，即可接入锁屏。",@"Desktop only. Select ASCII Bloom in Wallpaper and Screen Saver to use it on the Lock Screen.");
+            BloomText(@"黑洞  ·  桌面播放。可在系统墙纸和屏保中选用。",@"Orbit  ·  Desktop only. Also available in Wallpaper and Screen Saver.");
     else
         _description.stringValue=BloomText(@"此场景仅在桌面播放。锁屏沿用系统选中的墙纸。",@"Desktop only. Your Lock Screen keeps the wallpaper selected in System Settings.");
 }

@@ -1,5 +1,5 @@
 // Compressed simulation samples are random-access, including after a wake or host change.
-- (BOOL)pool:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable time:(float)t settings:(Settings)s {
+- (BOOL)pool:(id<MTLTexture>)target command:(id<MTLCommandBuffer>)cmd time:(float)t settings:(Settings)s {
     if(!_poolPipeline || !_poolCells)return NO;
     const unsigned w=unsigned(_inkColumns),h=w==576?202:w==720?252:w==1008?353:302;
     if(!_pool || !_stroke || _cells.width!=w || _strokeHidesButterfly!=_hideInkButterfly){
@@ -31,8 +31,8 @@
     if(compression_decode_buffer(_field.data(),size,(const uint8_t *)_pool.bytes+index[n],index[n+1]-index[n],nullptr,COMPRESSION_ZLIB)!=size)return NO;
     if(!_hideInkButterfly) ink::brushWake(_field.data(),t);
     [_flow[slot] replaceRegion:MTLRegionMake2D(0,0,360,203) mipmapLevel:0 withBytes:_field.data() bytesPerRow:720];
-    id<MTLCommandBuffer> cmd=[_queue commandBuffer];
     auto ce=[cmd computeCommandEncoder];
+    if(!ce)return NO;
     const float wash=_inkFrame.wash;
     if(wash>0){
         if(!_surge){[ce endEncoding];return NO;}
@@ -86,13 +86,5 @@
     [enc setFragmentTexture:_atlas atIndex:0];[enc setFragmentTexture:_cells atIndex:1];
     [enc setFragmentBytes:&s length:sizeof(s) atIndex:0];
     [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];[enc endEncoding];
-    if(drawable)[cmd presentDrawable:drawable];
-    dispatch_semaphore_t sem=_freeFrames;
-    [cmd addCompletedHandler:^(id<MTLCommandBuffer> done){
-        if(done.error)NSLog(@"Ink: %@",done.error);
-        dispatch_semaphore_signal(sem);
-    }];
-    [cmd commit];_draws++;
-    if(!drawable)[cmd waitUntilCompleted];
     return YES;
 }

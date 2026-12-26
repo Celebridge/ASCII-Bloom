@@ -6,15 +6,16 @@
 // pipeline as the wallpaper, without creating a window or reading the screen.
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(2|3|4|5|6) [x y cropWidth cropHeight]\n"); return 2; }
+        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(2|3|4|5|6|7|8) [x y cropWidth cropHeight]\n"); return 2; }
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
         int w=atoi(argv[2]),h=atoi(argv[3]);
         float time=atof(argv[4]); Mode mode=Mode(atoi(argv[5]));
         int x=0,y=0,cw=w,ch=h;
         if(argc==10) { x=atoi(argv[6]);y=atoi(argv[7]);cw=atoi(argv[8]);ch=atoi(argv[9]); }
-        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<2 || int(mode)>int(Mode::Inkwell)) return 2;
+        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<2 || int(mode)>int(Mode::Crane)) return 2;
         id<MTLDevice> device=MTLCreateSystemDefaultDevice();
         Renderer *r=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
+        if(const char *value=getenv("BLOOM_DRAGON"))r.dragonPanel=atoi(value);
         if(const char *value=getenv("BLOOM_DENSITY"))[r setDensity:atoi(value) forMode:mode];
         if(const char *value=getenv("BLOOM_ORBIT_COLUMNS"))[r setOrbitDensity:atoi(value)];
         if(const char *value=getenv("BLOOM_INK_COLUMNS")) r.inkColumns=atoi(value);
@@ -34,6 +35,7 @@ int main(int argc, char **argv) {
         bool tour=stages && mode==Mode::Starry;
         int count=gif?(isPainting(mode)?162:(mode==Mode::BlackHole?orbitSeconds*10:82)):1;
         if(gif && mode==Mode::BlackHole && getenv("BLOOM_LENS"))count=stages?400:int(lens::duration*10);
+        if(gif && isPaper(mode))count=int(scenePeriod(mode)*10);
         if(gif && tour)count=int(ninth::duration*10);
         CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)url,gif?CFSTR("com.compuserve.gif"):CFSTR("public.png"),count,NULL);
         if(!dest) return 5;
@@ -63,7 +65,7 @@ int main(int argc, char **argv) {
                 if(i==65) clock.present(Stage::Locked,seconds);
                 if(i==88) clock.wake(seconds);
                 if(i==118) clock.present(Stage::Desktop,seconds);
-                auto frame=clock.frame(seconds);
+                auto frame=clock.frame(seconds,scenePeriod(mode));
                 seconds=frame.seconds;
                 r.atmosphere=frame.look;
             }
@@ -71,7 +73,7 @@ int main(int argc, char **argv) {
             [target getBytes:CGBitmapContextGetData(ctx) bytesPerRow:cw*4 fromRegion:MTLRegionMake2D(x,y,cw,ch) mipmapLevel:0];
             CGImageRef image=CGBitmapContextCreateImage(ctx);
             NSDictionary *timing=frame;
-            if(gif && !tour && isPainting(mode) && i==count-1)
+            if(gif && !tour && isPainting(mode) && !isPaper(mode) && i==count-1)
                 timing=@{(id)kCGImagePropertyGIFDictionary:@{(id)kCGImagePropertyGIFDelayTime:@0.08}};
             CGImageDestinationAddImage(dest,image,gif?(__bridge CFDictionaryRef)timing:NULL);
             CGImageRelease(image);

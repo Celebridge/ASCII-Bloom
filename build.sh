@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
+./Scripts/bake-scroll.sh
 compile() {
     xcrun clang++ -O3 -std=c++17 -fobjc-arc -Wall -Wextra -mmacosx-version-min=13.0 \
         -framework Cocoa -framework Metal -lcompression -framework MetalKit -framework CoreGraphics \
@@ -24,7 +25,7 @@ app="${BLOOM_OUTPUT:-ASCII Bloom.app}/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 compile Source/App.mm Source/Controls.mm -framework ServiceManagement -o "$app/MacOS/ASCIIBloom"
 cp Source/Info.plist "$app/"
-cp Source/Ink.metal Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$app/Resources/"
+cp Source/{Ink,Paper,Dragons,Crane}.metal build/Dragons.scroll Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$app/Resources/"
 if [[ -n "${BLOOM_SUNRISE_SITE:-}" ]]; then
     cp "$BLOOM_SUNRISE_SITE" "$app/Resources/SunriseSite.plist"
 elif [[ -f "$app/Resources/SunriseSite.plist" ]]; then
@@ -41,6 +42,8 @@ if [[ "${BLOOM_NATIVE:-1}" == 1 ]]; then
     build/preview build/native/Starry.png 576 324 10 4
     build/preview build/native/Sunrise.png 576 324 10 5
     build/preview build/native/Inkwell.png 576 324 84 6
+    build/preview build/native/Dragons.png 576 324 22.249224 7
+    build/preview build/native/Crane.png 576 324 44.498447 8
     Native/compile.sh "$app/Extensions/BloomOrbit.appex"
 elif [[ -e "$app/Extensions/BloomOrbit.appex" ]]; then
     echo "Use a fresh BLOOM_OUTPUT for a desktop-only build." >&2

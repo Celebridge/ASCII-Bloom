@@ -6,8 +6,15 @@
 #include <cstring>
 #include <cstdio>
 int main(){
-    static_assert(std::size(catalog)==5);
-    for(int i:{-1,0,1,7})assert(restoredMode(i)==Mode::BlackHole);
+    static_assert(std::size(catalog)==7);
+    for(auto item:catalog)assert(item.period==scenePeriod(item.mode));
+    for(unsigned bits=0;bits<1024;bits++){
+        Density legacy{bits};
+        assert(legacy.get(Mode::Dragons)==1 && legacy.get(Mode::Crane)==1);
+        legacy.set(Mode::Dragons,3);legacy.set(Mode::Crane,0);
+        assert((legacy.bits&1023)==bits);
+    }
+    for(int i:{-1,0,1,9})assert(restoredMode(i)==Mode::BlackHole);
     Density defaults;
     assert(defaults.inkColumns()==864);
     for(auto spec:catalog)for(int level=0;level<4;level++){

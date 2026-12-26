@@ -50,3 +50,20 @@ The three columns of the Mid-Autumn scroll, traditionally attributed to Wang Xia
 《中秋帖》取样自传为王献之所书的故宫藏本。笔顺、提按和快慢按临写方式演绎，未复原历史书写过程。安装包仅含字符取样表与水波数据。
 
 Source JPEG SHA-256 `8f5d0e9f81b484574e3ca83ea85134d44df58a1bd3401bdec9a161e1a991f8b4`.
+
+## Nine Dragons · 九龙图
+
+Chen Rong (陈容), *Nine dragons*, dated 1244. Handscroll, ink and colour on paper. Museum of Fine Arts, Boston, Francis Gardner Curtis Fund, accession 17.1697.
+
+- [Museum record](https://collections.mfa.org/objects/28526) · [Wikimedia Commons file and rights statement](https://commons.wikimedia.org/wiki/File:Chen_Rong_-_Nine_Dragons.jpg) · [Original JPEG, 30020 × 1116](https://upload.wikimedia.org/wikipedia/commons/1/1c/Chen_Rong_-_Nine_Dragons.jpg)
+- The unmodified file in `Assets/Dragons/NineDragons.jpg` has SHA-256 `cf6f374b978be55d8d1327b2e275cf1a9c6c608dfe43c03c89f22dcb5cc1b339`.
+
+Wikimedia Commons marks this reproduction PD-Art and notes that rules for reproductions vary by jurisdiction. The build samples the scroll in nine overlapping windows. Their titles, crops, monochrome character mapping and motion are interpretations by ASCII Bloom. The museum does not endorse this project.
+
+底本为波士顿美术博物馆藏南宋陈容《九龙图卷》的维基共享资源复制图。取景依手卷从右至左排列，九个景名为本次改编所拟。纹理随屏幕比例延展或裁切，云气、鳞光、水纹与龙须的动态均属现代演绎。
+
+## Paper Crane · 纸鹤
+
+The three-dimensional paper model, lighting and character design were created for ASCII Bloom. The geometry and renderer in `Source/Crane.metal` are covered by the project’s MIT license.
+
+《纸鹤》为 ASCII Bloom 原创。折面、投影和纸纹由代码生成。

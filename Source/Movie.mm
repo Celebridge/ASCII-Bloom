@@ -32,6 +32,8 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     Renderer *renderer=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
         if(const char *value=getenv("BLOOM_SWELL")) renderer.wavePercent=atoi(value);
     if(!renderer)return 6;
+    if(const char *value=getenv("BLOOM_DENSITY"))[renderer setDensity:atoi(value) forMode:mode];
+    if(const char *value=getenv("BLOOM_DRAGON"))renderer.dragonPanel=atoi(value);
     if(const char *value=getenv("BLOOM_ORBIT_COLUMNS"))[renderer setOrbitDensity:atoi(value)];
     if(const char *value=getenv("BLOOM_SUNRISE_EV")) renderer.sunriseEV=atof(value);
     bool sunriseDemo=mode==Mode::Sunrise && getenv("BLOOM_STAGES");
@@ -43,9 +45,10 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     bool discOnly=mode==Mode::BlackHole && getenv("BLOOM_DISC_ONLY");
     double end=mode==Mode::BlackHole?(discOnly?orbitSeconds:lensDemo?40.:lens::duration):wavePeriod;
     int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
+    if(isPaper(mode)){end=scenePeriod(mode);count=int(end*24);}
     if(mode==Mode::Inkwell){end=getenv("BLOOM_STAGES")?12.:88.;count=int(end*24);}
     for(int i=0;i<count;i++) @autoreleasepool {
-        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell)?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
+        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell||isPaper(mode))?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
         double until=CACurrentMediaTime()+10;
         while(!input.readyForMoreMediaData){
             if(writer.status==AVAssetWriterStatusFailed || CACurrentMediaTime()>until){ NSLog(@"%@",writer.error);return 7;}

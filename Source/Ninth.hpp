@@ -50,7 +50,7 @@ class Cadence {
 public:
     void wake(double now){ next=-1; fullUntil=now+2.5; }
     bool due(double now,Mode mode,double speed,bool desktop,const Passage &visitor){
-        if(mode==Mode::Inkwell || !isPainting(mode) || speed!=.5 || !desktop || now<fullUntil ||
+        if(mode==Mode::Inkwell || isPaper(mode) || !isPainting(mode) || speed!=.5 || !desktop || now<fullUntil ||
            (mode==Mode::Starry && !visitor.perched(now))){
             next=-1;
             return true;

@@ -28,7 +28,7 @@
 2. 在 Source/Scene.hpp 分发到新场景，接收时间、画布宽度和 Atmosphere。独立源文件需要加入 build.sh、Native/compile.sh 和测试编译列表。
 3. 在 Source/Catalog.hpp 增加唯一标识、名称、预览资源名和周期。周期为零时不循环。海报名为空的场景只保留在桌面版。若需要新配色，在 Ink.metal 中为新模式设置对应绘制分支。
 4. 用 build/preview 导出海报，在 Native/compile.sh 里打包同名 PNG。同步更新预览编号范围和菜单。系统选择器从同一份目录读取条目，选择后用稳定标识解析场景。
-5. 按 Verification.md 检查网格、时间、唤醒和系统接入。黑洞、[神奈川冲浪里](Kanagawa.md)、[星月夜](Starry.md)、[日出·印象](Sunrise.md)和[中秋帖](../Assets/Inkwell/README.md)均已接入。分别检查系统墙纸和屏保的选择标识。
+5. 按 Verification.md 检查网格、时间、唤醒和系统接入。黑洞、[神奈川冲浪里](Kanagawa.md)、[星月夜](Starry.md)、[日出·印象](Sunrise.md)、[中秋帖](../Assets/Inkwell/README.md)、[九龙图与纸鹤](Paper.md)均已接入。分别检查系统墙纸和屏保的选择标识。
 
 ## 平台限制
 

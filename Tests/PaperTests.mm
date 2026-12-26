@@ -101,7 +101,7 @@ int main(){
         // Explicitly cross several modes so both the hot and evicted caches
         // are covered. Returning to a work must not change the picture.
         r.dragonPanel=defaultDragon;
-        std::array<Pixels,7> reference;
+        std::array<Pixels,std::size(catalog)> reference;
         for(int pass=0;pass<2;pass++)for(auto item:catalog) @autoreleasepool {
             auto m=item.mode;
             int level=m==Mode::Dragons?1:((int(m)+1)%4);

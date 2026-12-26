@@ -36,7 +36,7 @@ static void checkCadence(){
             assert(clock.frame(now).seconds==float(expected)/orbitTicksPerSecond);
         }
     }
-    for(auto m:{Mode::Inkwell,Mode::Dragons,Mode::Crane})
+    for(auto m:{Mode::Inkwell,Mode::Dragons,Mode::Crane,Mode::Amber,Mode::Creek,Mode::Garden,Mode::Arowana,Mode::Haoliang})
         for(double speed:{.5,1.,1.5})assert(count(0,240,m,speed,true)==240);
     ninth::Cadence clock;
     assert(clock.due(20,scene,.5,true,visitor));

@@ -1,10 +1,13 @@
 #import "Renderer.h"
 #import "Controls.h"
+#import "ConsoleState.h"
 #import <ServiceManagement/ServiceManagement.h>
 #import <CoreServices/CoreServices.h>
 #import <QuartzCore/QuartzCore.h>
 #include <algorithm>
+#include <climits>
 #include "Playback.hpp"
+#import "PlaybackAnchor.h"
 #include "Catalog.hpp"
 #import <os/log.h>
 #include "Density.hpp"
@@ -25,28 +28,35 @@
 - (BOOL)isOpaque { return YES; }
 @end
 
-@interface Bloom : NSObject <NSApplicationDelegate>
+@interface Bloom : NSObject <NSApplicationDelegate, NSMenuItemValidation>
 @end
 @implementation Bloom {
     NSStatusItem *_status;
+    NSMenu *_menu;
     BloomControls *_controls;
     NSMenuItem *_pause,*_print,*_inkButterfly,*_chapters;
+    NSMenuItem *_artworks,*_aquariums,*_aquariumActions,*_strains,*_closeUp,*_display,*_tap,*_pointer;
     NSMutableArray<DesktopWindow *> *_windows;
-    NSTimer *_timer,*_poll;
+    NSTimer *_timer,*_poll,*_readyReply;
     Playback _clock;
     ink::Session _ink;
     ninth::Passage _visitor;
     lens::Flight _flight;
     ninth::Cadence _cadence;
     NSMenuItem *_integration, *_exit;
-    BOOL _native, _storeInitialized;
+    BOOL _native, _receivedProviderReady;
     NSMutableDictionary<NSNumber *,NSNumber *> *_liveDisplays;
     Mode _providerScene;
     NSDate *_storeDate;
+    NSNumber *_lastSystemScene;
     double _lastPush;
     BOOL _asleep, _paused, _testing, _hideInkButterfly;
     Mode _mode;
-    double _elapsed, _lastTick;
+    double _lastTick;
+    AquaOptions _aquarium;
+    AquaCue _aquaCue;
+    __weak DesktopWindow *_pointerWindow;
+    NSPoint _priorPointer;
     Density _density;
     NSInteger _speed, _brightness, _wavePercent, _dragonPanel;
     int _testFailures;
@@ -54,6 +64,7 @@
 
 static const float speeds[]={.5f,1.f,1.5f};
 static const float lights[]={.55f,1.f,1.32f};
+static constexpr double readyReplyInterval=.4;
 static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+1; }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
@@ -64,17 +75,25 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _wavePercent=_testing?defaultWavePercent:std::clamp<NSInteger>([prefs integerForKey:@"wavePercent"],0,100);
     _dragonPanel=_testing?defaultDragon:scroll::select(int([prefs integerForKey:@"dragonPanel"]));
     _hideInkButterfly=!_testing && [prefs boolForKey:@"hideInkButterfly"];
-    NSInteger packed=[prefs integerForKey:@"sceneDensities"];
-    if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=unsigned(packed);
-    else if([prefs objectForKey:@"inkIndex"])_density.set(Mode::Inkwell,int([prefs integerForKey:@"inkIndex"]));
+    if(!_testing){
+        NSInteger packed=[prefs integerForKey:@"sceneDensities"];
+        if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=unsigned(packed);
+        else if([prefs objectForKey:@"inkIndex"])_density.set(Mode::Inkwell,int([prefs integerForKey:@"inkIndex"]));
+        NSInteger aquaOptions=[prefs integerForKey:@"aquariumOptions"];
+        if(aquaOptions>=0 && aquaOptions<=UINT_MAX)_aquarium=AquaOptions::decode(unsigned(aquaOptions));
+        id assignment=[prefs objectForKey:@"lastSystemScene"];
+        if([assignment isKindOfClass:NSNumber.class])_lastSystemScene=assignment;
+    }
     _speed=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"tempo"],0,2);
     _brightness=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"light"],0,2);
     _mode=restoredMode(int([prefs integerForKey:@"scene"]));
     if(!_testing && int(_mode)!=[prefs integerForKey:@"scene"])[prefs setInteger:int(_mode) forKey:@"scene"];
     if(_testing || [NSProcessInfo.processInfo.arguments containsObject:@"--black-hole"])
         _mode=Mode::BlackHole;
-    _clock.rate(CACurrentMediaTime(),speeds[_speed]);
-    _ink.speed(CACurrentMediaTime(),speeds[_speed]);
+    const double now=CACurrentMediaTime();
+    if(_testing || !readPlaybackAnchor(_clock,[prefs objectForKey:@"playbackAnchor"],now,speeds[_speed]))
+        _clock.rate(now,speeds[_speed]);
+    _ink.speed(now,speeds[_speed]);
     [self makeMenu];
     if(!_testing)for(NSString *name in @[@"com.apple.screenIsLocked",@"com.apple.screenIsUnlocked"])
         [NSDistributedNotificationCenter.defaultCenter addObserver:self selector:@selector(changeSession:) name:name object:nil];
@@ -123,6 +142,10 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     NSApp.mainMenu=bar;
 }
 - (void)syncPanel {
+    BOOL native=[self allNative];
+    _integration.title=native?BloomText(@"ASCII Bloom · 系统墙纸",@"ASCII Bloom · System Wallpaper"):BloomText(@"ASCII Bloom · 桌面模式",@"ASCII Bloom · Desktop");
+    _artworks.state=!isAquarium(_mode)?NSControlStateValueOn:NSControlStateValueOff;
+    _aquariums.state=isAquarium(_mode)?NSControlStateValueOn:NSControlStateValueOff;
     _print.hidden=!isPainting(_mode);
     _chapters.hidden=_mode!=Mode::Dragons;
     [_controls setDragonPanel:_dragonPanel];
@@ -130,9 +153,17 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _inkButterfly.state=_hideInkButterfly?NSControlStateValueOff:NSControlStateValueOn;
     [_controls setDensity:_density.get(_mode) forMode:_mode];
     _print.title=_mode==Mode::Inkwell?BloomText(@"全卷定格",@"Freeze completed scroll"):_mode==Mode::Crane?BloomText(@"折光定格",@"Still light"):BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%");
+    _aquariumActions.hidden=!isAquarium(_mode);
+    _strains.hidden=_mode!=Mode::Arowana;
+    _closeUp.hidden=_display.hidden=AquaOptions::bit(_mode)==0;
+    _closeUp.title=closeUpTitle(_aquarium.close(_mode));
+    _display.title=displayTitle(_mode);
+    _tap.enabled=!_paused;
+    _pointer.state=_aquarium.pointer?NSControlStateValueOn:NSControlStateValueOff;
     [_controls setHideInkButterfly:_hideInkButterfly];
     [_controls setWavePercent:_wavePercent];
-    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:[self allNative]];
+    [_controls setAquarium:_aquarium cue:_aquaCue mode:_mode paused:_paused];
+    [_controls updateMode:_mode speed:_speed light:_brightness paused:_paused native:native];
 }
 - (void)showControls:(id)sender {
     if(_testing) return;
@@ -192,33 +223,60 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     }
     _status.button.accessibilityLabel=@"ASCII Bloom";
     _status.button.toolTip=BloomText(@"ASCII Bloom · 动态墙纸",@"ASCII Bloom · Live wallpaper");
-    NSMenu *menu=[NSMenu new]; _status.menu=menu;
+    _status.menu=[self makeStatusMenu];
+}
+- (NSMenu *)makeStatusMenu {
+    NSMenu *menu=[NSMenu new];
+    _menu=menu;
     _integration=[self item:BloomText(@"ASCII Bloom · 桌面模式",@"ASCII Bloom · Desktop") action:NULL tag:0 menu:menu];
     [self item:BloomText(@"打开控制窗口…",@"Show Controls…") action:@selector(showControls:) tag:0 menu:menu];
     [self item:BloomText(@"打开系统墙纸设置…",@"Wallpaper Settings…") action:@selector(openSettings:) tag:0 menu:menu];
     [menu addItem:NSMenuItem.separatorItem];
-    [self item:BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale") action:@selector(change:) tag:12 menu:menu];
-    [self item:BloomText(@"神奈川冲浪里",@"The Great Wave") action:@selector(change:) tag:13 menu:menu];
-    [self item:BloomText(@"星月夜",@"The Starry Night") action:@selector(change:) tag:14 menu:menu];
-    [self item:BloomText(@"日出·印象",@"Impression, Sunrise") action:@selector(change:) tag:15 menu:menu];
-    [self item:BloomText(@"中秋帖",@"Mid-Autumn") action:@selector(change:) tag:16 menu:menu];
-    [self item:BloomText(@"九龙图",@"Nine Dragons") action:@selector(change:) tag:17 menu:menu];
-    [self item:BloomText(@"纸鹤",@"Paper Crane") action:@selector(change:) tag:18 menu:menu];
+    _artworks=[self item:BloomText(@"作品",@"Artworks") action:NULL tag:0 menu:menu];
+    _artworks.submenu=[NSMenu new];
+    NSArray *artTitles=@[BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale"),BloomText(@"神奈川冲浪里",@"The Great Wave"),
+        BloomText(@"星月夜",@"The Starry Night"),BloomText(@"日出·印象",@"Impression, Sunrise"),BloomText(@"中秋帖",@"Mid-Autumn"),
+        BloomText(@"九龙图",@"Nine Dragons"),BloomText(@"纸鹤",@"Paper Crane")];
+    for(NSUInteger i=0;i<artTitles.count;i++)
+        [self item:artTitles[i] action:@selector(change:) tag:choiceTag(Choice::Scene,int(Mode::BlackHole)+i) menu:_artworks.submenu];
+    _aquariums=[self item:BloomText(@"水族缸",@"Aquariums") action:NULL tag:0 menu:menu];
+    _aquariums.submenu=[NSMenu new];
+    NSArray *tanks=aquariumTitles();
+    for(NSUInteger i=0;i<tanks.count;i++)
+        [self item:tanks[i] action:@selector(change:) tag:choiceTag(Choice::Scene,int(Mode::Amber)+i) menu:_aquariums.submenu];
+
     _chapters=[self item:BloomText(@"九龙图取景",@"Choose a Chapter") action:NULL tag:0 menu:menu];
     _chapters.submenu=[NSMenu new];
     NSArray *titlesByChapter=chapterTitles();
-    for(int j=0;j<dragonCount;j++)[self item:titlesByChapter[j] action:@selector(change:) tag:51+j menu:_chapters.submenu];
+    for(int j=0;j<dragonCount;j++)
+        [self item:titlesByChapter[j] action:@selector(change:) tag:choiceTag(Choice::Chapter,1+j) menu:_chapters.submenu];
     _inkButterfly=[self item:BloomText(@"显示墨蝶",@"Show butterfly") action:@selector(toggleButterfly:) tag:0 menu:menu];
+    _aquariumActions=[self item:BloomText(@"水族互动",@"Aquarium Controls") action:NULL tag:0 menu:menu];
+    _aquariumActions.submenu=[NSMenu new];
+    NSMenu *tank=_aquariumActions.submenu;
+    _strains=[self item:BloomText(@"龙鱼品种",@"Arowana Variety") action:NULL tag:0 menu:tank];
+    _strains.submenu=[NSMenu new];
+    NSArray *varieties=strainTitles();
+    for(NSUInteger i=0;i<varieties.count;i++)
+        [self item:varieties[i] action:@selector(change:) tag:choiceTag(Choice::Strain,i) menu:_strains.submenu];
+    _closeUp=[self item:closeUpTitle(NO) action:@selector(change:) tag:aquariumTag(AquariumAction::CloseUp) menu:tank];
+    _display=[self item:displayTitle(_mode) action:@selector(change:) tag:aquariumTag(AquariumAction::Show) menu:tank];
+    _tap=[self item:BloomText(@"轻敲缸壁",@"Tap Glass") action:@selector(change:) tag:aquariumTag(AquariumAction::Tap) menu:tank];
+    _pointer=[self item:BloomText(@"鼠标引鱼",@"Follow Pointer on Desktop") action:@selector(change:) tag:aquariumTag(AquariumAction::Pointer) menu:tank];
+
     NSMenuItem *density=[self item:BloomText(@"字符密度",@"Character Density") action:NULL tag:0 menu:menu];
     density.submenu=[NSMenu new];
-    for(int j=0;j<4;j++)[self item:densityLabels(_mode)[j] action:@selector(change:) tag:40+j menu:density.submenu];
+    NSArray *densities=densityLabels(_mode);
+    for(int j=0;j<4;j++)
+        [self item:densities[j] action:@selector(change:) tag:choiceTag(Choice::Density,j) menu:density.submenu];
     [menu addItem:NSMenuItem.separatorItem];
     NSArray *titles=@[BloomText(@"播放速度",@"Playback Speed"),BloomText(@"画面亮度",@"Brightness")];
     NSArray *choices=@[@[BloomText(@"舒缓   0.5×",@"Slow   0.5×"),BloomText(@"标准   1×",@"Normal   1×"),BloomText(@"轻快   1.5×",@"Fast   1.5×")],@[BloomText(@"柔和",@"Soft"),BloomText(@"标准",@"Normal"),BloomText(@"明亮",@"Bright")]];
     for (int i=0;i<2;i++) {
         NSMenuItem *group=[self item:titles[i] action:NULL tag:0 menu:menu];
         group.submenu=[NSMenu new];
-        for(int j=0;j<3;j++) [self item:choices[i][j] action:@selector(change:) tag:20+10*i+j menu:group.submenu];
+        for(int j=0;j<3;j++)
+            [self item:choices[i][j] action:@selector(change:) tag:choiceTag(i==0?Choice::Speed:Choice::Light,j) menu:group.submenu];
     }
     _print=[self item:BloomText(@"原作定格 · 61.8034%",@"Freeze at 61.8034%") action:@selector(freezePrint:) tag:0 menu:menu];
     _pause=[self item:BloomText(@"暂停动画",@"Pause") action:@selector(toggle:) tag:0 menu:menu];
@@ -227,23 +285,83 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _exit.keyEquivalent=@"q";
     [self syncChecks:menu];
     [self syncPanel];
+    return menu;
+}
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    return item!=_tap || !_paused;
 }
 - (void)syncChecks:(NSMenu *)menu {
     for(NSMenuItem *item in menu.itemArray) {
         if(item.submenu) [self syncChecks:item.submenu];
-        if(item.tag>=40&&item.tag<=43)item.title=densityLabels(_mode)[item.tag-40];
-        if(item.tag>=10)
-            item.state=(item.tag==10+int(_mode) || item.tag==20+_speed || item.tag==30+_brightness || item.tag==40+_density.get(_mode) || item.tag==50+_dragonPanel)
-                      ? NSControlStateValueOn : NSControlStateValueOff;
+        NSInteger selected=0, index=item.tag%choiceStride;
+        switch(Choice(item.tag/choiceStride)){
+            case Choice::Scene: selected=int(_mode); break;
+            case Choice::Speed: selected=_speed; break;
+            case Choice::Light: selected=_brightness; break;
+            case Choice::Density: item.title=densityLabels(_mode)[index]; selected=_density.get(_mode); break;
+            case Choice::Chapter: selected=_dragonPanel; break;
+            case Choice::Strain: selected=_aquarium.strain; break;
+            default: continue;
+        }
+        item.state=index==selected?NSControlStateValueOn:NSControlStateValueOff;
     }
 }
+- (void)selectScene:(Mode)mode {
+    if(mode==_mode)return;
+    [self leaveAquarium];
+    _aquaCue={};
+    _mode=mode;
+}
+- (void)rememberAquariumOptions {
+    if(!_testing)[NSUserDefaults.standardUserDefaults setInteger:_aquarium.packed() forKey:@"aquariumOptions"];
+}
+- (void)performAquariumAction:(AquariumAction)action {
+    if(!isAquarium(_mode))return;
+    switch(action){
+        case AquariumAction::CloseUp:
+            if(!AquaOptions::bit(_mode))return;
+            _aquarium.setClose(_mode,!_aquarium.close(_mode));
+            [self leaveAquarium];
+            break;
+        case AquariumAction::Show:
+            if(!AquaOptions::bit(_mode))return;
+            _aquarium.setClose(_mode,false);
+            [self leaveAquarium];
+            _aquaCue.trigger(_mode,true,_clock.cursor(CACurrentMediaTime()));
+            break;
+        case AquariumAction::Tap:
+            if(_paused)return;
+            _aquaCue.trigger(_mode,false,_clock.cursor(CACurrentMediaTime()));
+            break;
+        case AquariumAction::Pointer:
+            _aquarium.pointer=!_aquarium.pointer;
+            [self leaveAquarium];
+            break;
+        default: return;
+    }
+    if(action!=AquariumAction::Tap)[self rememberAquariumOptions];
+    if(action==AquariumAction::Show && _paused)[self toggle:nil];
+    else { [self syncPanel]; [self pushPlayback]; }
+    [self paint:YES];
+}
 - (void)change:(NSMenuItem *)item {
-    switch(item.tag/10) {
-        case 1: _mode=restoredMode(int(item.tag-10)); break;
-        case 2: _speed=item.tag%10; break;
-        case 5: _dragonPanel=scroll::select(int(item.tag-50)); break;
-        case 4: _density.set(_mode,int(item.tag%10)); break;
-        case 3: _brightness=item.tag%10; break;
+    NSInteger index=item.tag%choiceStride;
+    switch(Choice(item.tag/choiceStride)) {
+        case Choice::Scene:
+            if(index!=int(restoredMode(int(index))))return;
+            [self selectScene:Mode(index)];
+            break;
+        case Choice::Speed: _speed=std::clamp<NSInteger>(index,0,2); break;
+        case Choice::Light: _brightness=std::clamp<NSInteger>(index,0,2); break;
+        case Choice::Density: _density.set(_mode,int(index)); break;
+        case Choice::Chapter: _dragonPanel=scroll::select(int(index)); break;
+        case Choice::Strain:
+            if(_mode!=Mode::Arowana || index<0 || index>=3)return;
+            _aquarium.strain=int(index);
+            [self rememberAquariumOptions];
+            break;
+        case Choice::Aquarium: [self performAquariumAction:AquariumAction(index)]; return;
+        default: return;
     }
     if(!_testing) {
         NSUserDefaults *prefs=NSUserDefaults.standardUserDefaults;
@@ -256,7 +374,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     _clock.rate(CACurrentMediaTime(),_paused?0:speeds[_speed]);
     _ink.speed(CACurrentMediaTime(),_paused?0:speeds[_speed]);
     [self pushPlayback];
-    [self syncChecks:_status.menu];
+    [self syncChecks:_menu];
     [self syncPanel];
     [self reconcileWindows];
     [self paint:YES];
@@ -300,13 +418,35 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [NSWorkspace.sharedWorkspace openURL:[NSURL URLWithString:@"x-apple.systempreferences:com.apple.Wallpaper-Settings.extension"]];
 }
 - (void)providerReady:(NSNotification *)note {
-    if(CACurrentMediaTime()-_lastPush>.4) [self pushPlayback];
+    double delay=readyReplyInterval-(CACurrentMediaTime()-_lastPush);
+    if(!_receivedProviderReady || delay<=0){
+        _receivedProviderReady=YES;
+        [self pushPlayback];
+    } else if(!_readyReply) {
+        _readyReply=[NSTimer timerWithTimeInterval:delay target:self selector:@selector(sendReadyReply:) userInfo:nil repeats:NO];
+        [NSRunLoop.mainRunLoop addTimer:_readyReply forMode:NSRunLoopCommonModes];
+    }
+}
+- (void)sendReadyReply:(NSTimer *)timer { [self pushPlayback]; }
+- (void)postPlaybackValues:(NSString *)values {
+    if(!_paused && !_testing)savePlaybackAnchor(NSUserDefaults.standardUserDefaults,_clock.cursor(_lastPush),_lastPush,speeds[_speed]);
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
 }
 - (void)pushPlayback {
+    [_readyReply invalidate]; _readyReply=nil;
     if(_testing) return;
     double now=CACurrentMediaTime(); _lastPush=now;
-    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d,%ld",_clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,(long)_density.inkColumns(),_density.bits,int(_hideInkButterfly),(long)_dragonPanel];
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
+    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d,%ld,%u,%d,%.9f,%.9f",
+        _clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,
+        (long)_density.inkColumns(),_density.bits,int(_hideInkButterfly),(long)_dragonPanel,
+        _aquarium.packed(),_aquaCue.scene,_aquaCue.show,_aquaCue.knock];
+    [self postPlaybackValues:values];
+}
+- (void)resumeProviderBeforeExit {
+    if(!_paused)return;
+    _paused=NO;
+    _clock.rate(CACurrentMediaTime(),speeds[_speed]);
+    [self pushPlayback];
 }
 // The system store records intent. A relaunched app can cause macOS to
 // invalidate the extension without changing that store. Verify live frames
@@ -336,7 +476,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)probeDesktop {
     if(!_native || _asleep || _ink.locked())return;
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.probe"
+    if(!_testing)[NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.probe"
         object:nil userInfo:nil deliverImmediately:YES];
     BOOL expired=NO;
     for(NSNumber *display in _liveDisplays.allKeys){
@@ -357,7 +497,6 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(!modified || [modified isEqual:_storeDate]) return;
     NSDictionary *doc=[NSDictionary dictionaryWithContentsOfFile:file];
     if(!doc) return;
-    BOOL alreadyKnown=_storeInitialized; _storeInitialized=YES;
     _storeDate=modified;
     NSArray *choices=doc[@"AllSpacesAndDisplays"][@"Desktop"][@"Content"][@"Choices"];
     BOOL selected=NO;
@@ -371,19 +510,26 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
                 chosen=spec.mode;
         }
     }
-    if(selected==_native && (!selected || chosen==_providerScene)) return;
-    // Follow an explicit selection in System Settings; keep an app-only
-    // desktop override when only the timestamp of the store has changed.
-    if(selected && (alreadyKnown || _mode==Mode::BlackHole || isPainting(_mode))) {
-        _mode=chosen;
-        [NSUserDefaults.standardUserDefaults setInteger:int(chosen) forKey:@"scene"];
-        [self syncChecks:_status.menu];
+    [self observeSystemScene:chosen selected:selected];
+}
+- (void)observeSystemScene:(Mode)chosen selected:(BOOL)selected {
+    NSNumber *assignment=@(selected?int(chosen):0);
+    // Keep an app-only choice when the system still has the same assignment,
+    // even if macOS rewrote the store or the controller has since restarted.
+    if(![_lastSystemScene isEqual:assignment]){
+        if(selected){
+            [self selectScene:chosen];
+            if(!_testing)[NSUserDefaults.standardUserDefaults setInteger:int(chosen) forKey:@"scene"];
+            [self syncChecks:_menu];
+        }
+        _lastSystemScene=assignment;
+        if(!_testing)[NSUserDefaults.standardUserDefaults setObject:assignment forKey:@"lastSystemScene"];
     }
+    if(selected==_native && (!selected || chosen==_providerScene))return;
     [_liveDisplays removeAllObjects];
     _providerScene=chosen;
     _native=selected;
     [self syncPanel];
-    _integration.title=selected?BloomText(@"ASCII Bloom · 系统墙纸",@"ASCII Bloom · System Wallpaper"):BloomText(@"ASCII Bloom · 桌面模式",@"ASCII Bloom · Desktop");
     _exit.title=selected?BloomText(@"退出菜单栏，保留系统墙纸",@"Quit and Keep System Wallpaper"):BloomText(@"退出并恢复原墙纸",@"Quit and Restore Wallpaper");
     [self pushPlayback];
     [self probeDesktop];
@@ -391,6 +537,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self paint:YES];
 }
 - (void)reconcileWindows {
+    if(_pointerWindow && [self nativeFor:_pointerWindow])[self leaveAquarium];
     for(DesktopWindow *window in _windows) {
         if([self nativeFor:window]) [window orderOut:nil];
         else if(!window.isVisible) [window orderFrontRegardless];
@@ -403,6 +550,10 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     if(!away)[self probeDesktop];
     _flight.present(away,CACurrentMediaTime());
     _visitor.present(away?Stage::Locked:Stage::Desktop,CACurrentMediaTime());
+    if(isAquarium(_mode)){
+        [self refresh];
+        if(!away)[self paint:YES];
+    }
 }
 - (void)onEvent:(NSNotification *)note {
     if([note.name isEqualToString:NSApplicationDidChangeScreenParametersNotification]) [self rebuild];
@@ -415,6 +566,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)rebuild {
     [_timer invalidate]; _timer=nil;
+    [self leaveAquarium];
     for (NSWindow *window in _windows) [window orderOut:nil];
     _windows=[NSMutableArray new];
     id<MTLDevice> device=MTLCreateSystemDefaultDevice();
@@ -451,55 +603,103 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self refresh];
 }
 - (void)paint:(BOOL)force {
-    if(_asleep) return;
-    float instant=_elapsed;
-    if(_mode==Mode::BlackHole || isPainting(_mode)) {
-        instant=_clock.frame(CACurrentMediaTime(),scenePeriod(_mode)).seconds;
-    }
+    BOOL tank=isAquarium(_mode);
+    if(_asleep || (tank && _ink.locked())) return;
+    double now=CACurrentMediaTime(), mediaTime=_clock.cursor(now);
+    float instant=tank?float(mediaTime):_clock.frame(now,scenePeriod(_mode)).seconds;
     ink::Frame inkFrame{};
     if(_mode==Mode::Inkwell){
-        inkFrame=_ink.frame(CACurrentMediaTime());
+        inkFrame=_ink.frame(now);
         instant=inkFrame.pen;
         [_controls setInkFrame:inkFrame];
     }
-    [_controls renderTime:instant];
+    [_controls renderTime:instant aquariumTime:mediaTime];
     for(NSWindow *window in _windows) {
         if([self nativeFor:window])continue;
         if(!force && !(window.occlusionState & NSWindowOcclusionStateVisible)) continue;
         Canvas *view=(Canvas *)window.contentView;
         id<CAMetalDrawable> drawable=[(CAMetalLayer *)view.layer nextDrawable];
         if(_mode==Mode::Starry){
-            auto event=_visitor.frame(CACurrentMediaTime());
+            auto event=_visitor.frame(now);
             event.skyRate=speeds[_speed]; view.renderer.visitor=event;
         }
         if(_mode==Mode::BlackHole){
             Atmosphere look;
-            look.trip=_flight.frame(CACurrentMediaTime());
+            look.trip=_flight.frame(now);
             view.renderer.atmosphere=look;
         }
         view.renderer.dragonPanel=_dragonPanel;
         view.renderer.inkFrame=inkFrame;
         view.renderer.hideInkButterfly=_hideInkButterfly;
+        if(tank){
+            view.renderer.aquarium=_aquarium;
+            view.renderer.aquariumCue=_aquaCue;
+            view.renderer.aquariumTime=mediaTime;
+        }
         [view.renderer setDensity:_density.get(_mode) forMode:_mode]; view.renderer.wavePercent=_wavePercent;
         if(drawable && [view.renderer renderTo:drawable.texture drawable:drawable time:instant
                                        mode:_mode brightness:lights[_brightness]] && force)
             os_log(OS_LOG_DEFAULT,"ASCII Bloom: app desktop drew scene=%d at %.2f",int(_mode),instant);
     }
 }
+- (void)leaveAquarium {
+    Canvas *view=(Canvas *)_pointerWindow.contentView;
+    [view.renderer leaveAquarium];
+    _pointerWindow=nil;
+    _priorPointer=NSZeroPoint;
+}
+- (BOOL)visibleFallback:(DesktopWindow *)window {
+    return window.isVisible && (window.occlusionState & NSWindowOcclusionStateVisible) && ![self nativeFor:window];
+}
+- (BOOL)hasVisibleFallback {
+    for(DesktopWindow *window in _windows)if([self visibleFallback:window])return YES;
+    return NO;
+}
+- (void)updateAquariumPointer:(double)dt {
+    if(!_aquarium.pointer || !isAquarium(_mode) || _aquarium.close(_mode) || _paused || _asleep || _ink.locked() ||
+       ![self hasVisibleFallback] || !isUnlockedConsole()){
+        [self leaveAquarium];
+        return;
+    }
+    // Desktop windows remain click-through. The preview and other controls
+    // do not receive pointer samples for the aquarium.
+    NSPoint point=NSEvent.mouseLocation;
+    if(_controls.isVisible && !_controls.miniaturized && NSPointInRect(point,_controls.frame)){
+        [self leaveAquarium];
+        return;
+    }
+    for(DesktopWindow *window in _windows){
+        if(![self visibleFallback:window] || !NSPointInRect(point,window.screen.visibleFrame))continue;
+        BOOL entered=window!=_pointerWindow;
+        if(!entered && NSEqualPoints(point,_priorPointer))return;
+        if(entered)[self leaveAquarium];
+        NSRect frame=window.frame;
+        double speed=entered?0.:hypot(point.x-_priorPointer.x,point.y-_priorPointer.y)/
+                                 (frame.size.height*std::max(.01,dt));
+        CGPoint uv=CGPointMake((point.x-frame.origin.x)/frame.size.width,
+                               (NSMaxY(frame)-point.y)/frame.size.height);
+        Canvas *view=(Canvas *)window.contentView;
+        [view.renderer aquariumPointer:uv speed:speed];
+        _pointerWindow=window;
+        _priorPointer=point;
+        return;
+    }
+    [self leaveAquarium];
+}
 - (void)tick:(NSTimer *)timer {
     double now=CACurrentMediaTime();
-    _elapsed+=std::clamp(now-_lastTick,0.,.15)*speeds[_speed];
+    double elapsed=now-_lastTick;
     _lastTick=now;
+    if(_aquarium.pointer)[self updateAquariumPointer:elapsed];
     if(_cadence.due(now,_mode,speeds[_speed],!_visitor.locked(),_visitor))
         [self paint:NO];
 }
 - (void)refresh {
-    BOOL visible=NO;
-    for(NSWindow *window in _windows) visible|=!!(window.occlusionState & NSWindowOcclusionStateVisible);
-    if([self allNative])visible=NO;
-    visible|=_controls.isVisible && (_controls.occlusionState & NSWindowOcclusionStateVisible);
-    if(!visible || _paused || _asleep) {
+    BOOL previewVisible=_controls.isVisible && (_controls.occlusionState & NSWindowOcclusionStateVisible);
+    BOOL visible=previewVisible || [self hasVisibleFallback];
+    if(!visible || _paused || _asleep || (isAquarium(_mode) && _ink.locked())) {
         [_timer invalidate]; _timer=nil;
+        [self leaveAquarium];
     } else if(!_timer) {
         _lastTick=CACurrentMediaTime();
         _timer=[NSTimer timerWithTimeInterval:1./24 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -516,9 +716,11 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     [self paint:YES]; [self refresh];
 }
 - (void)applicationWillTerminate:(NSNotification *)note {
+    [self resumeProviderBeforeExit];
     [_controls orderOut:nil];
     [_timer invalidate]; _timer=nil;
     [_poll invalidate]; _poll=nil;
+    [_readyReply invalidate]; _readyReply=nil;
     [NSDistributedNotificationCenter.defaultCenter removeObserver:self];
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
@@ -555,19 +757,24 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
     }
     [self toggle:nil];
     if(_timer || !_paused) _testFailures++;
-    if(_mode!=Mode::BlackHole || [_status.menu itemWithTag:12].state!=NSControlStateValueOn) _testFailures++;
-    for(int scene=2;scene<=int(Mode::Crane);scene++) {
-        [self change:[_status.menu itemWithTag:10+scene]];
-        if(int(_mode)!=scene || [_status.menu itemWithTag:10+scene].state!=NSControlStateValueOn) _testFailures++;
+    auto sceneItem=[&](Mode mode){
+        NSMenu *group=(isAquarium(mode)?_aquariums:_artworks).submenu;
+        return [group itemWithTag:choiceTag(Choice::Scene,int(mode))];
+    };
+    if(_mode!=Mode::BlackHole || sceneItem(Mode::BlackHole).state!=NSControlStateValueOn) _testFailures++;
+    for(const auto &spec:catalog) {
+        NSMenuItem *item=sceneItem(spec.mode);
+        [self change:item];
+        if(_mode!=spec.mode || item.state!=NSControlStateValueOn || _speed!=1 || _brightness!=1) _testFailures++;
     }
     for(int chapter:{1,9,defaultDragon}){
-        [self change:[_status.menu itemWithTag:17]];
-        [self change:[_chapters.submenu itemWithTag:50+chapter]];
+        [self change:sceneItem(Mode::Dragons)];
+        [self change:[_chapters.submenu itemWithTag:choiceTag(Choice::Chapter,chapter)]];
         if(_dragonPanel!=chapter || _chapters.hidden)_testFailures++;
         [self freezePrint:nil];
         if(fabs(_clock.frame(CACurrentMediaTime(),dragonPeriod).seconds-stillSecond(_mode))>.0001)_testFailures++;
     }
-    [self change:[_status.menu itemWithTag:16]];
+    [self change:sceneItem(Mode::Inkwell)];
     [self freezePrint:nil];
     if(!_paused || _clock.frame(CACurrentMediaTime(),88).seconds!=78) _testFailures++;
     [self toggle:nil];
@@ -578,7 +785,7 @@ static NSInteger level() { return CGWindowLevelForKey(kCGDesktopWindowLevelKey)+
 }
 - (void)endTest {
     Canvas *view=(Canvas *)_windows.firstObject.contentView;
-    NSLog(@"Seven scenes, chapter selection, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
+    NSLog(@"Twelve scenes, chapter selection, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
           (unsigned long)view.renderer.draws,_testFailures);
     if(_testFailures) exit(3);
     [self quit:nil];

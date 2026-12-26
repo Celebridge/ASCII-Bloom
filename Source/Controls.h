@@ -7,10 +7,35 @@ static inline NSString *BloomText(NSString *zh,NSString *en) {
 }
 
 static inline NSArray<NSString *> *densityLabels(Mode mode) {
+    if(isAquarium(mode))return @[@"432",@"576",@"720",@"864"];
     if(mode==Mode::Inkwell || isPaper(mode))return @[@"576",@"720",@"864",@"1008"];
     if(mode==Mode::BlackHole)return @[@"432",@"575",@"720",@"864"];
     return @[BloomText(@"疏",@"Low"),BloomText(@"标准",@"Standard"),BloomText(@"密",@"High"),BloomText(@"极密",@"Ultra")];
 }
+
+static inline NSArray<NSString *> *aquariumTitles() {
+    return @[BloomText(@"旧缸",@"Amber"),BloomText(@"浅溪",@"Shallow Stream"),
+             BloomText(@"青谷",@"Green Valley"),BloomText(@"裸缸·龙鱼",@"Arowana"),
+             BloomText(@"濠梁",@"Haoliang")];
+}
+
+static inline NSArray<NSString *> *strainTitles() {
+    return @[BloomText(@"超级红龙",@"Super Red"),BloomText(@"过背金龙",@"Crossback Gold"),BloomText(@"银龙",@"Silver")];
+}
+
+static inline NSString *closeUpTitle(BOOL close) {
+    return close?BloomText(@"回到全缸",@"Return to tank"):BloomText(@"看小虾",@"Shrimp close-up");
+}
+
+static inline NSString *displayTitle(Mode mode) {
+    return mode==Mode::Creek?BloomText(@"水流加急",@"Quicken current"):BloomText(@"燕子展鳍",@"Show fins");
+}
+
+enum class Choice : NSInteger { Scene=1, Speed, Light, Density, Chapter, Strain, Aquarium };
+constexpr NSInteger choiceStride=100;
+constexpr NSInteger choiceTag(Choice kind,NSInteger index) { return NSInteger(kind)*choiceStride+index; }
+enum class AquariumAction : NSInteger { CloseUp, Show, Tap, Pointer };
+constexpr NSInteger aquariumTag(AquariumAction action) { return choiceTag(Choice::Aquarium,NSInteger(action)); }
 
 // Chapter names belong to this adaptation, in handscroll reading order.
 static inline NSArray<NSString *> *chapterTitles(){
@@ -32,8 +57,9 @@ static inline NSArray<NSString *> *chapterTitles(){
 - (void)setHideInkButterfly:(BOOL)hidden;
 - (void)setDensity:(NSInteger)value forMode:(Mode)mode;
 - (void)setWavePercent:(NSInteger)value;
+- (void)setAquarium:(AquaOptions)options cue:(AquaCue)cue mode:(Mode)mode paused:(BOOL)paused;
 @property(nonatomic,copy) void (^settings)(void);
 - (void)updateMode:(Mode)mode speed:(NSInteger)speed light:(NSInteger)light paused:(BOOL)paused native:(BOOL)native;
-- (void)renderTime:(float)instant;
+- (void)renderTime:(float)instant aquariumTime:(double)mediaTime;
 - (void)updateLogin;
 @end

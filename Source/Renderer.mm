@@ -4,6 +4,7 @@
 #include "Scene.hpp"
 #include "InkButterfly.hpp"
 #include "Paper.inc"
+#include "Aquarium.inc"
 
 struct Settings { float width, mode, brightness, spare; };
 // Keep the scalar layout in sync with Grid in Ink.metal.
@@ -47,6 +48,11 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 
 @implementation Renderer {
     Scene _scene;
+    NSString *_aquaRoot;
+    id<MTLRenderPipelineState> _aquaPipeline;
+    int _aquaLevel[5];
+    std::unique_ptr<AquaState> _aqua;
+    aquarium::Pointer _pointer;
     Mode _lastScene;
     PaperState *_paper;
     NSString *_paperRoot;
@@ -137,6 +143,18 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         }
         if(!_grid) NSLog(@"Fixed grid unavailable, using rectangles: %@",error);
     }
+    _aquariumTime=NAN;
+    for(int &v:_aquaLevel)v=1;
+    _aquaRoot=[path isEqual:@"Source/Ink.metal"]?@"build/Aquariums":
+        [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Aquariums"];
+    id<MTLFunction> aquariumFn=[lib newFunctionWithName:@"aquariumLetter"];
+    if(aquariumFn){
+        color.blendingEnabled=NO;
+        pipeline.vertexFunction=[lib newFunctionWithName:@"background"];
+        pipeline.fragmentFunction=aquariumFn;
+        _aquaPipeline=[device newRenderPipelineStateWithDescriptor:pipeline error:&error];
+        if(!_aquaPipeline){NSLog(@"%@",error);return nil;}
+    }
     _inkColumns=864;
     _paperRoot=[path stringByDeletingLastPathComponent];
     _paperLevel[0]=_paperLevel[1]=1;
@@ -155,7 +173,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     if (!_atlas) return nil;
     return self;
 }
-// All three drawing paths share presentation, back pressure and error
+// All drawing paths share presentation, back pressure and error
 // reporting. Only the off-screen tools wait for a completed frame.
 - (BOOL)submit:(id<MTLCommandBuffer>)cmd drawable:(id<CAMetalDrawable>)drawable {
     if(drawable)[cmd presentDrawable:drawable];
@@ -176,10 +194,13 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells { return [_paper testCells]; }
 #endif
+- (void)aquariumPointer:(CGPoint)uv speed:(double)speed { _pointer.set(uv.x,uv.y,speed); }
+- (void)leaveAquarium { _pointer={}; }
 - (void)setWideDisc:(BOOL)on { _scene.setWideDisc(on); }
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode {
     int level=std::clamp<int>(int(index),0,3);
-    if(isPaper(mode))_paperLevel[mode==Mode::Crane]=level;
+    if(isAquarium(mode))_aquaLevel[int(mode)-int(Mode::Amber)]=level;
+    else if(isPaper(mode))_paperLevel[mode==Mode::Crane]=level;
     else if(mode==Mode::Inkwell)_inkColumns=576+144*level;
     else _scene.density(mode,level);
 }
@@ -198,7 +219,11 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         std::vector<uint8_t>().swap(_field);
     }
     if(_lastScene==Mode::Starry)_lamp=ninth::Layer{};
-    if(isPaper(next) || next==Mode::Inkwell)
+    if(isAquarium(_lastScene)){
+        _aqua.reset();
+        if(!_pointer.moved)_pointer={};
+    }
+    if(isPaper(next) || isAquarium(next) || next==Mode::Inkwell)
         for(int i=0;i<3;i++)_buffers[i]=nil;
     if(isPaper(_lastScene))[_paper discardTextures];
     _lastScene=next;
@@ -207,6 +232,18 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     [self enterScene:mode];
+    if(isAquarium(mode)){
+        if(!_aqua)_aqua=std::make_unique<AquaState>();
+        int columns=Density::aquariumColumns(_aquaLevel[int(mode)-int(Mode::Amber)]);
+        auto cmd=[_queue commandBuffer];
+        double clock=std::isfinite(_aquariumTime)?_aquariumTime:double(time);
+        bool ok=cmd && _aqua->prepare(_aquaRoot,mode,columns,_aquarium) &&
+            _aqua->encode(_device,_aquaPipeline,cmd,target,_atlas,_draws%3,clock,brightness,_atmosphere,
+                          _aquarium,_aquariumCue,_pointer);
+        if(!ok){dispatch_semaphore_signal(_freeFrames);return NO;}
+        _pointer.moved=false;
+        return [self submit:cmd drawable:drawable];
+    }
     if(isPaper(mode)){
         if(!_paper) _paper=[[PaperState alloc] initWithDevice:_device root:_paperRoot];
         id<MTLCommandBuffer> cmd=[_queue commandBuffer];

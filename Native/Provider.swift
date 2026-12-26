@@ -84,6 +84,21 @@ private struct Catalog: Encodable {
             case "starry":
                 sceneName = "The Starry Night"
                 description = isChinese ? "梵高 · 固定字符网格" : "Van Gogh · Fixed ASCII grid"
+            case "amber":
+                sceneName = "Amber"
+                description = isChinese ? "暖光下的鱼群与水草" : "Fish and aquatic plants in warm light"
+            case "creek":
+                sceneName = "Shallow Stream"
+                description = isChinese ? "浅流中的卵石与游鱼" : "Pebbles and fish in shallow water"
+            case "garden":
+                sceneName = "Green Valley"
+                description = isChinese ? "游鱼穿行水草之间" : "Fish weaving through aquatic plants"
+            case "arowana":
+                sceneName = "Arowana"
+                description = isChinese ? "独自在裸缸中游弋" : "A solitary swimmer in a bare tank"
+            case "haoliang":
+                sceneName = "Haoliang / Penguin Tetras"
+                description = isChinese ? "黑尾大勾成群游弋" : "The original aquarium study"
             default:
                 sceneName = scene.capitalized
                 description = isChinese ? "固定字符网格 · 灰阶" : "Grayscale · Fixed ASCII grid"

@@ -4,6 +4,22 @@
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 
+// Short, silent gallery. Each shot is sampled directly from a wallpaper;
+// the app and extension never load videos or these editing instructions.
+struct AquariumShot {
+    Mode scene;
+    int seconds;
+    double start;
+    int variety=0;
+    bool detail=false,display=false;
+};
+static constexpr AquariumShot reel[]={
+    {Mode::Haoliang,7,.1}, {Mode::Amber,7,0.,0,false,true},
+    {Mode::Amber,4,1.2,0,true}, {Mode::Creek,7,0.,0,false,true},
+    {Mode::Garden,7,.1}, {Mode::Garden,3,1.6,0,true},
+    {Mode::Arowana,5,.05,0}, {Mode::Arowana,5,9.2,1}, {Mode::Arowana,6,19.4,2}
+};
+
 static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     NSError *error=nil;
     if([NSFileManager.defaultManager fileExistsAtPath:url.path]){
@@ -47,8 +63,22 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
     if(isPaper(mode)){end=scenePeriod(mode);count=int(end*24);}
     if(mode==Mode::Inkwell){end=getenv("BLOOM_STAGES")?12.:88.;count=int(end*24);}
+    const bool gallery=isAquarium(mode) && getenv("BLOOM_AQUARIUM_REEL");
+    if(isAquarium(mode)){
+        end=gallery?0.:30.;
+        if(gallery)for(const auto& shot:reel)end+=shot.seconds;
+        count=int(end*24);
+        AquaOptions o;
+        if(const char* value=getenv("BLOOM_AROWANA"))o.strain=std::clamp(atoi(value),0,2);
+        o.setClose(mode,getenv("BLOOM_SHRIMP")!=nullptr);
+        renderer.aquarium=o;
+        AquaCue cue;
+        if(getenv("BLOOM_DISPLAY"))cue.trigger(mode,true,0.);
+        if(const char *s=getenv("BLOOM_TAP"))cue.trigger(mode,false,atof(s));
+        renderer.aquariumCue=cue;
+    }
     for(int i=0;i<count;i++) @autoreleasepool {
-        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell||isPaper(mode))?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
+        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell||isPaper(mode)||isAquarium(mode))?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
         double until=CACurrentMediaTime()+10;
         while(!input.readyForMoreMediaData){
             if(writer.status==AVAssetWriterStatusFailed || CACurrentMediaTime()>until){ NSLog(@"%@",writer.error);return 7;}
@@ -74,7 +104,24 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
             auto f=getenv("BLOOM_STAGES")?ink::rehearsal(stamp,getenv("BLOOM_PARTIAL")?41.:84.):ink::Frame{float(std::min(stamp,84.)),0,float(stamp),0};
             renderer.inkFrame=f;pen=f.pen;
         }
-        BOOL rendered=[renderer renderTo:texture drawable:nil time:pen mode:mode brightness:1];
+        float brightness=1;
+        if(gallery){
+            double elapsed=stamp;
+            for(const auto& shot:reel){
+                if(elapsed>=shot.seconds){elapsed-=shot.seconds;continue;}
+                mode=shot.scene;
+                pen=shot.start+elapsed;
+                AquaOptions o;o.strain=shot.variety;o.setClose(mode,shot.detail);
+                renderer.aquarium=o;
+                AquaCue cue;if(shot.display)cue.trigger(mode,true,.46);
+                renderer.aquariumCue=cue;
+                const double u=std::clamp(std::min(elapsed,shot.seconds-elapsed)/.32,0.,1.);
+                brightness=u*u*(3-2*u);
+                break;
+            }
+        }
+        if(isAquarium(mode))renderer.aquariumTime=pen;
+        BOOL rendered=[renderer renderTo:texture drawable:nil time:pen mode:mode brightness:brightness];
         BOOL accepted=rendered && [bridge appendPixelBuffer:pixels withPresentationTime:CMTimeMakeWithSeconds(stamp,1000000)];
         CVPixelBufferRelease(pixels);
         if(!accepted){NSLog(@"%@",writer.error);return 9;}
@@ -92,7 +139,7 @@ int main(int argc,char **argv) {
     @autoreleasepool {
         if(argc!=4 && argc!=5)return 2;
         Mode mode=argc==5 ? Mode(atoi(argv[4])) : Mode::Kanagawa;
-        if(!isPainting(mode) && mode!=Mode::BlackHole)return 2;
+        if(!isPainting(mode) && !isAquarium(mode) && mode!=Mode::BlackHole)return 2;
         int w=atoi(argv[2]),h=atoi(argv[3]);
         if(w<64 || h<64 || w>4096 || h>4096 || w%2 || h%2)return 2;
         return writeMovie([NSURL fileURLWithPath:@(argv[1])],w,h,mode);

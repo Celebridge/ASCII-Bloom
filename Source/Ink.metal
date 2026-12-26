@@ -295,3 +295,38 @@ fragment half4 poolLetter(Canvas in [[stage_in]],constant Settings &s [[buffer(0
     half3 fg=mix(half3(.94h,.914h,.85h),half3(1.h,.965h,.885h),m.b);
     return half4(mix(half3(34,33,31)/255.h,fg,mask*m.g)*half(s.brightness),1.h);
 }
+
+// RGB and the index in the same 95-character atlas are generated once per
+// cell. Each screen fragment needs only one grid read and one font sample.
+struct GlassParams {float mip,gain,quiet,wake,lift,aspect,monochrome;};
+fragment half4 aquariumLetter(Canvas in [[stage_in]], texture2d<half> atlas [[texture(0)]],
+                             texture2d<half,access::read> field [[texture(1)]],
+                             constant GlassParams& g [[buffer(0)]]) {
+    constexpr sampler s(coord::normalized,filter::linear,mip_filter::linear);
+    const float2 size=float2(field.get_width(),field.get_height());
+    // Keep the full tank visible on laptop panels. On panoramic and tall
+    // screens taper the margin instead of stretching a fish indefinitely.
+    float2 stretch=max(float2(1),float2(g.aspect/1.96f,1.50f/g.aspect));
+    float2 uv=(in.uv-.5f)*stretch+.5f;
+    // Do not replicate one edge texel across an entire side panel.
+    if(any(uv<0.f)||any(uv>=1.f))return half4(.024h,.033h,.042h,1.h);
+    float2 pos=clamp(uv*size,float2(.001f),size-.001f);
+    half4 card=field.read(uint2(pos));
+    uint k=min(94u,uint(card.r*255.h+.5h));
+    float2 cell=(float2(k%16,k/16)+.5f+(fract(pos)-.5f)*float2(.38f,.61f))/float2(16,6);
+    half glyph=atlas.sample(s,cell,level(g.mip)).r;
+    half3 rgb=card.gba;
+    half3 ink=min(half3(1),rgb*2.06h+.038h);
+    float edge=max(stretch.x>1.f?abs(uv.x-.5f):0.f,stretch.y>1.f?abs(uv.y-.5f):0.f);
+    half veil=half(1.-.85f*smoothstep(.476f,.50f,edge));
+    float clock=1.-smoothstep(.02f,.36f,abs(in.uv.x-.5f));
+    float ends=1.-smoothstep(.08f,.40f,min(in.uv.y,1.-in.uv.y));
+    half gain=half(g.gain*(1.-g.quiet*(.09f+.37f*clock*ends)+.07f*g.lift+.09f*g.wake));
+    if(g.monochrome>.5f){
+        constexpr half3 silver[]={{.835h,.965h,1.036h},{.978h,1.h,1.013h},{.839h,.985h,.905h},
+                                  {1.h,.91h,.794h},{1.035h,1.02h,.885h}};
+        half3 tint=silver[min(4u,uint(card.a*255.h+.5h))];
+        return half4(tint*mix(card.g,card.b,glyph)*gain*veil,1.h);
+    }
+    return half4(mix(rgb*.44h,ink,glyph)*gain*veil,1.h);
+}

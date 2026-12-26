@@ -2,7 +2,9 @@
 #include "Lens.hpp"
 
 // Values are also used by the preview command and stored in user preferences.
-enum class Mode : int { BlackHole=2, Kanagawa=3, Starry=4, Sunrise=5, Inkwell=6, Dragons=7, Crane=8 };
+enum class Mode : int { BlackHole=2, Kanagawa=3, Starry=4, Sunrise=5, Inkwell=6, Dragons=7, Crane=8,
+                        Amber=9, Creek=10, Garden=11, Arowana=12, Haoliang=13 };
+constexpr bool isAquarium(Mode m){return m>=Mode::Amber && m<=Mode::Haoliang;}
 constexpr bool isPaper(Mode mode){ return mode==Mode::Dragons || mode==Mode::Crane; }
 constexpr bool isPainting(Mode mode) { return isPaper(mode) || mode==Mode::Inkwell || mode==Mode::Kanagawa || mode==Mode::Starry || mode==Mode::Sunrise; }
 constexpr int orbitSeconds = 16;
@@ -14,6 +16,7 @@ constexpr double waveKeySecond=10.;
 constexpr double wavePeriod=waveKeySecond/goldenFraction;
 
 constexpr double scenePeriod(Mode m){
+    if(isAquarium(m))return 0.; // continuous media clock, including pauses
     return m==Mode::BlackHole ? orbitSeconds : m==Mode::Inkwell ? 88. :
            m==Mode::Dragons ? dragonPeriod : m==Mode::Crane ? cranePeriod : wavePeriod;
 }

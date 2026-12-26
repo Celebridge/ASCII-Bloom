@@ -1,5 +1,18 @@
 # Artwork sources · 美术作品来源
 
+## Five aquariums · 五座水族箱
+
+Amber, Shallow Stream, Green Valley and Arowana grew out of observations of the creator’s own aquarium and studies of aquascaping. In Haoliang, a simulated school of penguin tetras swims past driftwood in shafts of light. The terrain, plants, fish, shrimp and water were drawn by hand in code. The app and previews render those scenes on a fixed grid of characters. The original aquarium photographs and reference images are excluded from the distribution. The project’s MIT license covers the code.
+
+旧缸、浅溪、青谷和裸缸·龙鱼从对自有水族箱的观察和造景参考出发。濠梁·黑尾大勾用程序模拟鱼群从沉木旁游过、穿入光束的姿态。底床、水草、鱼虾和水流都由手工编写的程序在固定字符网格上重画。应用和预览采用程序绘制的画面，原始照片及参考图不随项目分发。MIT 许可适用于项目代码。
+
+Shallow Stream draws on the spacing of pebbles and open water in the AGA showcase. Green Valley studies the height of planted slopes and the channels between them.
+
+浅溪参考了 AGA 造景作品中浅水、卵石与水道的布局，青谷则着眼于草坡高差与坡间留白。
+
+- [AGA 2019 · Shallow stream reference](https://showcase.aquatic-gardeners.org/2019/show472.html)
+- [AGA 2023 · Evergreen Valley](https://showcase.aquatic-gardeners.org/2023/show391.html) · [Through the Forest](https://showcase.aquatic-gardeners.org/2023/show719.html)
+
 ## The Great Wave · 神奈川冲浪里
 
 Katsushika Hokusai (葛饰北斋, 1760–1849), *Under the Wave off Kanagawa*, from *Thirty-six Views of Mount Fuji*, circa 1830–32. Woodblock print, ink and color on paper.

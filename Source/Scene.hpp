@@ -40,6 +40,7 @@ public:
             case Mode::Kanagawa: wave.setLevel(level);break;
             case Mode::Starry: night.setRows(Density::paintingRows(level));break;
             case Mode::Sunrise: port.setRows(Density::paintingRows(level));break;
+            case Mode::Amber: case Mode::Creek: case Mode::Garden: case Mode::Arowana: case Mode::Haoliang:
             case Mode::Dragons: case Mode::Crane:
             case Mode::Inkwell: break; // dedicated compute pipeline
         }

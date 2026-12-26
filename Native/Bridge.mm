@@ -1,6 +1,8 @@
 #import "BloomWire.h"
 #import "WallpaperProtocol.h"
 #import "Renderer.h"
+#import "ConsoleState.h"
+#import "PlaybackAnchor.h"
 #import "Playback.hpp"
 #import "Catalog.hpp"
 #include "Density.hpp"
@@ -10,6 +12,7 @@
 #import <objc/runtime.h>
 #import <os/log.h>
 #include <dlfcn.h>
+#include <limits>
 #import <Security/Security.h>
 #import <bsm/libbsm.h>
 @interface NSXPCConnection (BloomPeer)
@@ -91,6 +94,10 @@ static float light=1;
 static Density densities;
 static int wavePercent=defaultWavePercent, dragonPanel=defaultDragon;
 static Playback transport;
+static AquaOptions aquariumOptions;
+static AquaCue aquariumCue;
+static NSString *const aquariumOptionsKey=@"aquariumOptions";
+static NSString *const brightnessKey=@"playbackBrightness";
 static ink::Session inkSession;
 // Only the system surface drives the flight. Remote snapshots and a fresh
 // layer after lock/unlock share the same timeline. Picker previews are inert.
@@ -121,10 +128,15 @@ static const double interval=1./24;
 @property(nonatomic,assign) BOOL preview,suspended;
 @property(nonatomic,assign) CFTimeInterval expires;
 @property(nonatomic,copy) NSString *mode;
+@property(nonatomic,readonly) Mode sceneMode;
 - (instancetype)initWithRequest:(NSDictionary *)info;
+- (void)prepareForAcquire;
 - (void)apply:(NSDictionary *)info;
 - (void)draw;
 - (void)drawOnTick:(double)now;
+- (BOOL)acceptsAquariumPointer;
+- (void)clearAquariumPointer;
+- (BOOL)canReportDesktop;
 - (id)snapshot;
 - (id)remote;
 @end
@@ -135,6 +147,10 @@ static const double interval=1./24;
     double _last;
     CGDirectDisplayID _display;
     Mode _drawnScene;
+    BOOL _desktopRequest, _desktopModeKnown, _inactive;
+    BOOL _pointerInside;
+    CGPoint _previousPointer;
+    double _pointerAt;
 }
 - (instancetype)initWithRequest:(NSDictionary *)info {
     if(!(self=[super init])) return nil;
@@ -173,15 +189,33 @@ static const double interval=1./24;
     os_log(journal,"surface created preview=%d pixels=%dx%d",_preview,(int)pixels.width,(int)pixels.height);
     return self;
 }
+- (Mode)sceneMode { return _scene->mode; }
+- (void)prepareForAcquire {
+    _desktopRequest=NO;
+    _desktopModeKnown=NO;
+    _inactive=NO;
+    [self clearAquariumPointer];
+}
 - (void)apply:(NSDictionary *)info {
     if(info[@"scene"]) for(const auto &spec:catalog) {
         if(spec.poster && [info[@"scene"] isEqual:@(spec.id)]) {
-            if(_scene!=&spec) os_log(journal,"scene=%{public}s preview=%d",spec.id,_preview);
+            if(_scene!=&spec) {
+                os_log(journal,"scene=%{public}s preview=%d",spec.id,_preview);
+                [self clearAquariumPointer];
+            }
             _scene=&spec;
         }
     }
-    if(info[@"presentationMode"]) _mode=info[@"presentationMode"];
-    if(info[@"activityState"]) _suspended=[info[@"activityState"] isEqual:@"suspended"];
+    if(info[@"preview"]) _desktopRequest=[info[@"preview"] isEqual:@NO];
+    if(info[@"presentationMode"]) {
+        _mode=info[@"presentationMode"];
+        _desktopModeKnown=YES;
+    }
+    if(info[@"activityState"]) {
+        _suspended=[info[@"activityState"] isEqual:@"suspended"];
+        _inactive=![info[@"activityState"] isEqual:@"active"];
+    }
+    if(![self acceptsAquariumPointer]) [self clearAquariumPointer];
     Stage stage=Stage::Desktop;
     if(!_preview) {
         if([_mode isEqual:@"idle"]) stage=Stage::Idle;
@@ -203,9 +237,51 @@ static const double interval=1./24;
     uint32_t value=[_context contextId];
     return box(@"WallpaperRemoteContextXPC","box",&value,sizeof(value));
 }
-- (FrameSample)sample {
-    double now=CACurrentMediaTime();
-    [_renderer setDensity:densities.get(_scene->mode) forMode:_scene->mode]; _renderer.wavePercent=wavePercent;
+- (BOOL)acceptsAquariumPointer {
+    // Older host requests may omit presentation details. They can still
+    // render, but pointer sampling needs a confirmed desktop presentation.
+    return aquariumOptions.pointer && isAquarium(_scene->mode) && !aquariumOptions.close(_scene->mode) &&
+        !_preview && _desktopRequest && _desktopModeKnown && [_mode isEqual:@"default"] &&
+        _display && !_suspended && !_inactive && !_expires && !asleep && !locked && !paused;
+}
+- (void)clearAquariumPointer {
+    if(_pointerInside) [_renderer leaveAquarium];
+    _pointerInside=NO;
+    _previousPointer=CGPointZero;
+    _pointerAt=0;
+}
+- (void)sampleAquariumPointer:(double)now {
+    if(![self acceptsAquariumPointer] || !CGDisplayIsActive(_display) || CGDisplayMirrorsDisplay(_display) ||
+        !isUnlockedConsole()) {
+        [self clearAquariumPointer];
+        return;
+    }
+    CGRect bounds=CGDisplayBounds(_display);
+    CGEventRef event=CGRectIsEmpty(bounds)?nullptr:CGEventCreate(nullptr);
+    if(!event) { [self clearAquariumPointer]; return; }
+    CGPoint point=CGEventGetLocation(event);
+    CFRelease(event);
+    if(!CGRectContainsPoint(bounds,point)) { [self clearAquariumPointer]; return; }
+
+    if(!_pointerInside || !CGPointEqualToPoint(point,_previousPointer)) {
+        double height=bounds.size.height;
+        double speed=_pointerInside?hypot(point.x-_previousPointer.x,point.y-_previousPointer.y)/
+            (height*std::max(.010,now-_pointerAt)):0.;
+        CGPoint uv=CGPointMake((point.x-bounds.origin.x)/bounds.size.width,(point.y-bounds.origin.y)/height);
+        [_renderer aquariumPointer:uv speed:speed];
+    }
+    _pointerInside=YES;
+    _previousPointer=point;
+    _pointerAt=now;
+}
+- (FrameSample)sampleAt:(double)now {
+    [_renderer setDensity:densities.get(_scene->mode) forMode:_scene->mode];
+    if(isAquarium(_scene->mode)) {
+        _renderer.aquarium=aquariumOptions;
+        _renderer.aquariumCue=aquariumCue;
+        _renderer.aquariumTime=transport.cursor(now);
+    }
+    _renderer.wavePercent=wavePercent;
     _renderer.dragonPanel=dragonPanel;
     auto frame=transport.frame(now,_scene->period);
     if(_scene->mode==Mode::Inkwell){
@@ -236,10 +312,15 @@ static const double interval=1./24;
     if(_cadence.due(now,_scene->mode,renderSpeed,desktop,visitor))[self draw];
 }
 - (void)draw {
-    if(asleep || (_preview && _last>0 && CACurrentMediaTime()-_last<.1)) return;
-    auto frame=[self sample];
+    double now=CACurrentMediaTime();
+    if(asleep || (_preview && _last>0 && now-_last<.1)) return;
+    auto frame=[self sampleAt:now];
     id<CAMetalDrawable> drawable=[_layer nextDrawable];
     _renderer.atmosphere=frame.look;
+    if(isAquarium(_scene->mode)) {
+        if(drawable) [self sampleAquariumPointer:now];
+        else [self clearAquariumPointer];
+    }
     if(drawable && [_renderer renderTo:drawable.texture drawable:drawable time:frame.seconds mode:_scene->mode brightness:light]) {
         _last=CACurrentMediaTime();
         _drawnScene=_scene->mode;
@@ -247,15 +328,19 @@ static const double interval=1./24;
     }
 }
 // A preview or a discarded layer must never suppress the desktop player.
+- (BOOL)canReportDesktop {
+    return !_preview && !_suspended && !_inactive && !asleep && !locked && !_expires && _last &&
+        _drawnScene==_scene->mode && [_mode isEqual:@"default"] && (paused || CACurrentMediaTime()-_last<=1.5);
+}
 - (void)reportDesktop {
-    if(_preview || _suspended || _expires>0 || !_last || _drawnScene!=_scene->mode ||
-       ![_mode isEqual:@"default"] || (!paused && CACurrentMediaTime()-_last>1.5)) return;
+    if(![self canReportDesktop]) return;
     NSString *status=[NSString stringWithFormat:@"%u,%d,%.6f",_display,int(_drawnScene),CACurrentMediaTime()];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.live"
         object:status userInfo:nil deliverImmediately:YES];
 }
 - (id)snapshot {
     // Render from the same scene and clock, never from the user's desktop.
+    [self clearAquariumPointer];
     CGSize px=_layer.drawableSize;
     size_t w=px.width,h=px.height;
     NSDictionary *properties=@{(id)kIOSurfaceWidth:@(w),(id)kIOSurfaceHeight:@(h),
@@ -265,7 +350,7 @@ static const double interval=1./24;
     MTLTextureDescriptor *desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     desc.usage=MTLTextureUsageRenderTarget; desc.storageMode=MTLStorageModeShared;
     id<MTLTexture> out=[_layer.device newTextureWithDescriptor:desc iosurface:buffer plane:0];
-    auto frame=[self sample]; _renderer.atmosphere=frame.look;
+    auto frame=[self sampleAt:CACurrentMediaTime()]; _renderer.atmosphere=frame.look;
     id result=nil;
     if(out && [_renderer renderTo:out drawable:nil time:frame.seconds mode:_scene->mode brightness:light])
         result=box(@"WallpaperSnapshotXPC","rawValue",&buffer,sizeof(buffer));
@@ -289,6 +374,39 @@ static void reschedule() {
     ticker.tolerance=.003;
     [NSRunLoop.mainRunLoop addTimer:ticker forMode:NSRunLoopCommonModes];
 }
+
+static bool validAquariumCueTime(double time) {
+    return time==-1e12 || (std::isfinite(time) && fabs(time)<=1e10);
+}
+static bool validBrightness(double value) { return value>=.5 && value<=1.35; }
+struct TransportPacket {
+    double base=0,anchor=0,rate=0,lum=0;
+    int strength=defaultWavePercent,columns=0,hidden=0,chapter=defaultDragon;
+    unsigned bits=0,aquariumBits=0;
+    AquaCue cue;
+    int fields=0;
+
+    bool hasAquarium() const { return fields==13; }
+
+    bool read(NSString *message,double now) {
+        if(![message isKindOfClass:NSString.class] || message.length>256) return false;
+        const char *bytes=message.UTF8String;
+        if(!bytes) return false;
+        int consumed=0;
+        fields=sscanf(bytes,"%lf,%lf,%lf,%lf,%d,%d,%u,%d,%d,%u,%d,%lf,%lf%n",
+            &base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden,&chapter,
+            &aquariumBits,&cue.scene,&cue.show,&cue.knock,&consumed);
+        if(fields<4 || (fields>=9 && scroll::select(chapter)!=chapter) || strength<0 || strength>100 ||
+            (fields>=8 && hidden!=0 && hidden!=1) || !std::isfinite(base) || fabs(base)>1e10 ||
+            !std::isfinite(anchor) || fabs(anchor-now)>10 || !(rate==0 || rate==.5 || rate==1 || rate==1.5) ||
+            !validBrightness(lum)) return false;
+        // Earlier versions supplied only 4–9 fields. The new settings and
+        // action times are one optional suffix and must arrive together.
+        return fields<=9 || (hasAquarium() && bytes[consumed]=='\0' && AquaOptions::valid(aquariumBits) &&
+            (cue.scene==0 || isAquarium(Mode(cue.scene))) && validAquariumCueTime(cue.show) && validAquariumCueTime(cue.knock));
+    }
+};
+
 static void beginObserving() {
     if(observations) return;
     NSUserDefaults *defaults=NSUserDefaults.standardUserDefaults;
@@ -301,18 +419,27 @@ static void beginObserving() {
     double saved=[defaults doubleForKey:@"playbackRate"];
     if(saved==.5 || saved==1 || saved==1.5){
         renderSpeed=saved;
-        transport.rate(CACurrentMediaTime(),saved);
+        const double now=CACurrentMediaTime();
+        if(!readPlaybackAnchor(transport,[defaults objectForKey:@"playbackAnchor"],now,saved))
+            transport.rate(now,saved);
     }
+    double savedBrightness=[defaults doubleForKey:brightnessKey];
+    if(validBrightness(savedBrightness)) light=float(savedBrightness);
     if([defaults objectForKey:@"wavePercent"])
         wavePercent=std::clamp<int>(int([defaults integerForKey:@"wavePercent"]),0,100);
     dragonPanel=scroll::select(int([defaults integerForKey:@"dragonPanel"]));
     hideInkButterfly=[defaults boolForKey:@"hideInkButterfly"];
+    NSInteger savedAquarium=[defaults integerForKey:aquariumOptionsKey];
+    if(savedAquarium>=0 && NSUInteger(savedAquarium)<=std::numeric_limits<unsigned>::max())
+        aquariumOptions=AquaOptions::decode(unsigned(savedAquarium));
     inkSession.speed(CACurrentMediaTime(),renderSpeed);
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
     NSOperationQueue *main=NSOperationQueue.mainQueue;
     NSNotificationCenter *ws=NSWorkspace.sharedWorkspace.notificationCenter;
     [ws addObserverForName:NSWorkspaceScreensDidSleepNotification object:nil queue:main usingBlock:^(NSNotification *){
-        asleep=YES; reschedule(); os_log(journal,"display sleep");
+        asleep=YES;
+        for(OrbitSurface *s in slots.allValues) [s clearAquariumPointer];
+        reschedule(); os_log(journal,"display sleep");
     }];
     [ws addObserverForName:NSWorkspaceScreensDidWakeNotification object:nil queue:main usingBlock:^(NSNotification *){
         asleep=NO;
@@ -334,16 +461,15 @@ static void beginObserving() {
         for(OrbitSurface *s in bindings.allValues) [s reportDesktop];
     }];
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
-        if(![n.object isKindOfClass:NSString.class] || [n.object length]>128) return;
-        double base,anchor,rate,lum;int strength=defaultWavePercent,columns=densities.inkColumns(),hidden=0,chapter=dragonPanel;unsigned bits=densities.bits;
-        int fields=sscanf([n.object UTF8String],"%lf,%lf,%lf,%lf,%d,%d,%u,%d,%d",&base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden,&chapter);
-        if(fields<4 || (fields>=9 && scroll::select(chapter)!=chapter) || strength<0 || strength>100 || (fields>=8 && hidden!=0 && hidden!=1) ||
-            !std::isfinite(base) || fabs(base)>1e10 || !std::isfinite(anchor) || fabs(anchor-CACurrentMediaTime())>10 ||
-            !(rate==0 || rate==.5 || rate==1 || rate==1.5) || !(lum>=.5 && lum<=1.35)) return;
+        TransportPacket packet;
+        double now=CACurrentMediaTime();
+        if(!packet.read(n.object,now)) return;
+        const auto &[base,anchor,rate,lum,strength,columns,hidden,chapter,bits,aquariumBits,cue,fields]=packet;
         BOOL butterflyChanged=fields>=8 && hideInkButterfly!=BOOL(hidden);
         transport.sync(base,anchor,rate);
-        inkSession.speed(CACurrentMediaTime(),rate);
-        if(rate==0&&fabs(base-78)<.001)inkSession.hold(CACurrentMediaTime());
+        savePlaybackAnchor(defaults,base,anchor,rate);
+        inkSession.speed(now,rate);
+        if(rate==0&&fabs(base-78)<.001)inkSession.hold(now);
         if(fields>=7 && bits<Density::limit)densities.bits=bits;
         else if(fields==6 && (columns==576||columns==720||columns==864||columns==1008))
             densities.set(Mode::Inkwell,(columns-576)/144);
@@ -361,12 +487,23 @@ static void beginObserving() {
             hideInkButterfly=BOOL(hidden);
             [defaults setBool:hideInkButterfly forKey:@"hideInkButterfly"];
         }
+        if(packet.hasAquarium()) {
+            aquariumOptions=AquaOptions::decode(aquariumBits);
+            aquariumCue=cue;
+            if([defaults integerForKey:aquariumOptionsKey]!=aquariumBits)
+                [defaults setInteger:aquariumBits forKey:aquariumOptionsKey];
+        }
         if(rate>0 && [defaults doubleForKey:@"playbackRate"]!=rate)
             [defaults setDouble:rate forKey:@"playbackRate"];
+        if([defaults doubleForKey:brightnessKey]!=lum)
+            [defaults setDouble:lum forKey:brightnessKey];
         light=lum; renderSpeed=rate; paused=rate==0;
         os_log(journal,"playback rate=%.2f, wave=%d, paused=%d",rate,wavePercent,paused);
         if(paused && fabs(base-waveKeySecond)<.001) os_log(journal,"reference shutter at 10 seconds");
-        for(OrbitSurface *s in slots.allValues) if(!s.suspended) [s draw];
+        for(OrbitSurface *s in slots.allValues) {
+            if(![s acceptsAquariumPointer]) [s clearAquariumPointer];
+            if(!s.suspended) [s draw];
+        }
         reschedule();
     }];
     [dc postNotificationName:@"local.asciibloom.wallpaper.ready" object:nil];
@@ -398,6 +535,7 @@ typedef void (^Flag)(BOOL,NSError *);
         if(!s && slots.count<12) s=[[OrbitSurface alloc] initWithRequest:d];
         id remote=[s remote];
         if(!remote) { reply(nil,unavailable()); return; }
+        [s prepareForAcquire];
         if(s.token && ![s.token isEqual:uid]) [bindings removeObjectForKey:s.token];
         s.token=uid; s.key=key; s.expires=0;
         if(!d[@"activityState"]) s.suspended=NO;
@@ -428,6 +566,7 @@ typedef void (^Flag)(BOOL,NSError *);
             // WallpaperAgent frequently drops and reacquires a layer during
             // lock/unlock. Preserve the actual last frame through that gap.
             s.expires=CACurrentMediaTime()+3;
+            [s clearAquariumPointer];
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,3100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
                 if(s.expires>0 && s.expires<=CACurrentMediaTime() && slots[s.key]==s) {
                     [slots removeObjectForKey:s.key]; reschedule();
@@ -520,7 +659,8 @@ BOOL BloomAccept(NSXPCConnection *connection,id catalog,BloomReadRequest inspect
 
 int BloomProbe(id catalog) {
     if(!catalog || !available || !serviceInterface() || !BloomScenes().count) return 2;
-    OrbitSurface *s=[[OrbitSurface alloc] initWithRequest:@{@"width":@960,@"height":@540,@"scale":@1}];
+    CGDirectDisplayID display=CGMainDisplayID();
+    OrbitSurface *s=[[OrbitSurface alloc] initWithRequest:@{@"width":@960,@"height":@540,@"scale":@1,@"display":@(display)}];
     if(!s.remote) return 3;
     [s apply:@{@"presentationMode":@"default",@"activityState":@"suspended"}];
     [s apply:@{@"presentationMode":@"locked",@"activityState":@"suspended"}];
@@ -530,7 +670,19 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=std::size(::catalog))return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=12 || BloomScenes().count!=std::size(::catalog))return 5;
+    [s apply:@{@"presentationMode":@"default",@"activityState":@"active"}];
+    [s draw];
+    if(!s.canReportDesktop)return 27;
+    [s apply:@{@"activityState":@"inactive"}];
+    if(s.canReportDesktop)return 28;
+    [s apply:@{@"activityState":@"active"}];
+    locked=YES;
+    if(s.canReportDesktop)return 29;
+    locked=NO;
+    asleep=YES;
+    if(s.canReportDesktop)return 30;
+    asleep=NO;
     [s apply:@{@"scene":@"kanagawa",@"presentationMode":@"idle"}];
     if(![s snapshot])return 7;
     [s apply:@{@"scene":@"starry",@"presentationMode":@"locked"}];
@@ -560,8 +712,60 @@ int BloomProbe(id catalog) {
         [s apply:@{@"scene":@"crane",@"presentationMode":stage}];
         if(![s snapshot])return 17;
     }
+
+    NSArray<NSString *> *legacy=@[@"78",@"100000",@"0.5",@"1",@"25",@"864",@"3",@"0",@"7"];
+    for(NSUInteger count=4;count<=legacy.count;count++) {
+        TransportPacket packet;
+        NSString *message=[[legacy subarrayWithRange:NSMakeRange(0,count)] componentsJoinedByString:@","];
+        if(!packet.read(message,100000) || packet.fields!=int(count)) return 18;
+    }
+    AquaOptions options;
+    if(options.pointer || aquariumOptions.pointer) return 19;
+    options.pointer=true;
+    options.strain=2;
+    options.setClose(Mode::Garden,true);
+    NSString *prefix=[legacy componentsJoinedByString:@","];
+    NSString *message=[prefix stringByAppendingFormat:@",%u,%d,100000.123456789,-1000000000000",options.packed(),int(Mode::Haoliang)];
+    TransportPacket packet;
+    if(!packet.read(message,100000) || !packet.hasAquarium() || packet.aquariumBits!=options.packed() ||
+       packet.cue.scene!=int(Mode::Haoliang) || packet.cue.show!=100000.123456789 || packet.cue.knock!=-1e12) return 20;
+    for(NSString *suffix in @[@",1,9",@",3,9,0,-1000000000000",@",1,8,0,-1000000000000",@",1,9,inf,0"]) {
+        TransportPacket invalid;
+        if(invalid.read([prefix stringByAppendingString:suffix],100000)) return 21;
+    }
+    if(!validBrightness(.55) || !validBrightness(1.32) || validBrightness(0) || validBrightness(NAN)) return 31;
+
+    NSDictionary *console=@{(__bridge NSString *)kCGSessionOnConsoleKey:@YES,
+                            (__bridge NSString *)kCGSessionLoginDoneKey:@YES};
+    NSMutableDictionary *lockedConsole=[console mutableCopy];
+    lockedConsole[@"CGSSessionScreenIsLocked"]=@YES;
+    if(!isUnlockedConsole(console) || isUnlockedConsole(lockedConsole) || isUnlockedConsole(@{})) return 22;
+
+    aquariumOptions=AquaOptions::decode(packet.aquariumBits);
+    aquariumCue=packet.cue;
+    double mediaTime=1234567.123456789;
+    transport.sync(mediaTime,CACurrentMediaTime(),0);
+    for(const auto &spec: ::catalog) if(isAquarium(spec.mode)) {
+        for(NSString *stage in @[@"idle",@"locked",@"default"]) {
+            [s apply:@{@"scene":@(spec.id),@"presentationMode":stage,@"preview":@NO,@"activityState":@"active"}];
+            BOOL accepts=display && [stage isEqual:@"default"] && !options.close(spec.mode);
+            if(s.acceptsAquariumPointer!=accepts) return 23;
+            if(s.sceneMode!=spec.mode || ![s snapshot] || s.renderer.aquariumTime!=mediaTime ||
+               s.renderer.aquarium.packed()!=options.packed() || s.renderer.aquariumCue.show!=packet.cue.show) return 24;
+        }
+    }
+    for(NSDictionary *update in @[@{@"preview":@YES},@{@"activityState":@"inactive"},@{@"activityState":@"suspended"}]) {
+        [s apply:@{@"presentationMode":@"default",@"preview":@NO,@"activityState":@"active"}];
+        [s apply:update];
+        if(s.acceptsAquariumPointer) return 25;
+    }
+    [s prepareForAcquire];
+    [s apply:@{@"activityState":@"active"}];
+    if(s.acceptsAquariumPointer) return 26;
+
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"Seven picker entries and Orbit / Kanagawa / Starry / Sunrise / Inkwell / Dragons (9 chapters) / Crane / Orbit snapshot sequence OK");
+    NSLog(@"All twelve picker entries and scene snapshots verified, including nine dragon chapters and five aquariums");
+    NSLog(@"Legacy transport, double-precision aquarium clock and aquarium pointer gating verified");
     return 0;
 }

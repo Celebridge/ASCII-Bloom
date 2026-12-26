@@ -2,7 +2,7 @@
   <img src="Preview/Icon.png" width="100" alt="ASCII Bloom pixel black hole">
 </p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">Seven animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
+<p align="center">Twelve animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
 <p align="center">
   <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>Download for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
@@ -10,13 +10,23 @@
   <a href="LICENSE">MIT</a>
 </p>
 
-| [Nine Dragons](Docs/Paper.md#nine-dragons) | [Paper Crane](Docs/Paper.md#paper-crane) |
-| --- | --- |
-| ![A dragon surfaces between curling waves of silver characters](Preview/Dragons.webp) | ![Light crosses the folds of an origami crane](Preview/Crane.webp) |
-| **[The Starry Night](Docs/Starry.md)** | **[The Great Wave](Docs/Kanagawa.md)** |
-| ![Two currents curl through Van Gogh’s night sky](Preview/Starry.gif) | ![Hokusai’s crest sways above three boats and Mount Fuji](Preview/Kanagawa.gif) |
+## Five aquariums
 
-Choose a wallpaper in **ASCII Bloom** and set its **Density**. Each of the seven scenes remembers its own setting. Try a sparse grid to see the characters or a finer one to bring out brushwork and ripples.
+![Five ASCII aquariums: Amber, Shallow Stream, Green Valley, Arowana and Haoliang](Preview/Aquariums.jpg)
+
+- **Amber**. Fish pass between broad leaves and a terracotta arch in warm, amber light.
+- **Shallow Stream**. Fish turn into the current as it threads between the pebbles.
+- **Green Valley**. A shoal crosses the open channel between planted banks and exposed roots.
+- **Arowana**. A single fish circles a bare tank of dark blue-gray glass. Choose red, golden or silver arowana to see how the light catches their scales.
+- **Haoliang / Penguin Tetras**. A school of silver fish turns together under shafts of light. Dark tail stripes come into view as the fish pass the driftwood.
+
+Watch the shrimp up close in Amber, Shallow Stream and Green Valley. In Amber and Green Valley, you can cue a fin display. In Shallow Stream, you can quicken the current. Tap the glass in any tank to see the fish react.
+
+[Download the 1080p aquarium preview](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.10.0/Aquariums-1080p.mp4) · [Artwork and sources](ARTWORKS.md#five-aquariums--五座水族箱) · [Controls and rendering](Docs/Aquariums.md)
+
+## The character grid
+
+Choose a wallpaper in **ASCII Bloom** and set its **Density**. Each scene remembers its own setting. Try a sparse grid to see the characters or a finer one to bring out brushwork and ripples.
 
 In The Starry Night, The Great Wave and Impression, Sunrise, select **Print frame** to see the original composition at the golden ratio of the loop, ten seconds in at normal speed.
 
@@ -28,11 +38,11 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-The download is for **Apple silicon**. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. All seven scenes passed extension snapshot tests on macOS 27.3. The two new scenes have not been tested through a physical lock and unlock. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+**v1.10.0 (build 27)** is available for **Apple silicon**. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. On macOS 27.3 all twelve scenes passed the extension snapshot tests. Haoliang also ran on a 5K desktop through the system extension. Lock and unlock with the new tanks have not been tested in a live session.
 
 1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use any of the seven wallpapers on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose a scene. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use a wallpaper on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose one of the twelve scenes. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 **Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
@@ -42,7 +52,13 @@ On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. 
 
 All four density settings support the flight on a 16:9 display.
 
-## Seven scenes
+## Seven more scenes
+
+| [Nine Dragons](Docs/Paper.md#nine-dragons) | [Paper Crane](Docs/Paper.md#paper-crane) |
+| --- | --- |
+| ![A dragon surfaces between curling waves of silver characters](Preview/Dragons.webp) | ![Light crosses the folds of an origami crane](Preview/Crane.webp) |
+| **[The Starry Night](Docs/Starry.md)** | **[The Great Wave](Docs/Kanagawa.md)** |
+| ![Two currents curl through Van Gogh’s night sky](Preview/Starry.gif) | ![Hokusai’s crest sways above three boats and Mount Fuji](Preview/Kanagawa.gif) |
 
 **[Nine Dragons](Docs/Paper.md#nine-dragons)** opens Chen Rong’s handscroll at the seventh dragon. Follow its whiskers to the breaking wave, then watch the eddy on the left. The chapter menu lets you stay with any of the [nine views](Docs/Paper.md#九龙图). Each one runs for 36 seconds. [Artwork and source](ARTWORKS.md#nine-dragons--九龙图)
 
@@ -66,7 +82,8 @@ All four density settings support the flight on a 16:9 display.
 
 ## Controls
 
-- Orbit, Mid-Autumn, Nine Dragons and Paper Crane show column presets for 16:9 displays. The other three paintings offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
+- Each aquarium offers density presets of 432, 576, 720 and 864 columns on a 16:9 display. The default is 576. Orbit, Mid-Autumn, Nine Dragons and Paper Crane also show column presets. The Starry Night, The Great Wave and Impression, Sunrise offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
+- Mouse guidance is available for the aquariums on the desktop and starts off. When enabled, pointer positions stay on your Mac.
 - Change speed and brightness, pause, or enable **Open at login**. Login launch is opt-in.
 - Closing the controls keeps the app running. Quitting removes the desktop overlay. A wallpaper chosen in System Settings can keep running independently.
 - Rendering is local. The app does not need an account, network service, camera, screen recording or keystroke access. It reads the system wallpaper selection to avoid drawing twice.
@@ -88,11 +105,11 @@ Move the resulting **ASCII Bloom.app** to Applications before opening it. Keep o
 BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 ```
 
-Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. Use `./Tests/paper.sh` to check all nine views, the crane and scene switching, or `./Tests/bench.sh` for off-screen timings. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
+Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. Use `./Tests/aquariums.sh` to exercise all five aquariums. Use `./Tests/paper.sh` to check all nine views, the crane and scene switching, or `./Tests/bench.sh` for off-screen timings. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
 
 ## Upgrade or uninstall
 
-First change both Wallpaper and Screen Saver to other choices in System Settings. Turn off **Open at login** if enabled, then quit ASCII Bloom. Replace or remove the app in Applications. If you upgrade, open the new version and reselect the scene. If macOS keeps an old wallpaper connection, logging out and back in after saving your work can refresh it.
+First change both Wallpaper and Screen Saver to other choices in System Settings. Turn off **Open at login** if enabled, then quit ASCII Bloom. Replace or remove the app in Applications. When you open the update, ASCII Bloom resumes your selected desktop scene. Choose a scene in Wallpaper and Screen Saver again to use it on the Lock Screen. If macOS keeps an old wallpaper connection, logging out and back in after saving your work can refresh it.
 
 The cold-boot login screen, multiple users and per-Space or mixed-display assignments are outside the tested setup. If a future system update breaks the provider, use the desktop-only build.
 
@@ -100,4 +117,4 @@ The cold-boot login screen, multiple users and per-Space or mixed-display assign
 
 ## License
 
-Code © 2026 Celebridge under the [MIT license](LICENSE). See [artwork sources and rights](ARTWORKS.md) for the reproductions and widescreen extension. Includes protocol declarations adapted from [Driftwood](https://github.com/iamEvanYT/driftwood). Thanks to the [Aerial developers](https://aerialscreensaver.github.io/developers/) for sharing their work on macOS screen savers.
+Code © 2026 Celebridge under the [MIT license](LICENSE). See [artwork sources and rights](ARTWORKS.md) for the reproductions, widescreen extension and aquarium references. Includes protocol declarations adapted from [Driftwood](https://github.com/iamEvanYT/driftwood). Thanks to the [Aerial developers](https://aerialscreensaver.github.io/developers/) for sharing their work on macOS screen savers.

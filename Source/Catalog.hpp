@@ -16,5 +16,10 @@ inline constexpr SceneSpec catalog[]={
     {Mode::Sunrise,"sunrise","日出·印象","Sunrise",wavePeriod},
     {Mode::Inkwell,"inkwell","中秋帖","Inkwell",88},
     {Mode::Dragons,"dragons","九龙图","Dragons",dragonPeriod},
-    {Mode::Crane,"crane","纸鹤","Crane",cranePeriod}
+    {Mode::Crane,"crane","纸鹤","Crane",cranePeriod},
+    {Mode::Amber,"amber","旧缸","Amber",0},
+    {Mode::Creek,"creek","浅溪","Creek",0},
+    {Mode::Garden,"garden","青谷","Garden",0},
+    {Mode::Arowana,"arowana","裸缸·龙鱼","Arowana",0},
+    {Mode::Haoliang,"haoliang","濠梁·黑尾大勾","Haoliang",0}
 };

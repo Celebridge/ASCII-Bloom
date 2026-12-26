@@ -23,7 +23,7 @@ static double cpuTime(){
 static int tour(id<MTLDevice> gpu,id<MTLTexture> target){
     Renderer *r=[[Renderer alloc] initWithDevice:gpu shader:@"Source/Ink.metal"];
     if(!r)return 4;
-    for(int scene:{2,3,4,5,6,7,8,7,2}){
+    for(int scene:{2,3,4,5,6,7,8,9,10,11,12,13,7,2}){
         auto item=catalog[scene-2];auto mode=item.mode;
         [r setDensity:Density{}.get(mode) forMode:mode];
         int n=scene==2?384:scene==3?389:12;
@@ -49,8 +49,8 @@ static int tour(id<MTLDevice> gpu,id<MTLTexture> target){
 int main(int argc,char **argv){
     @autoreleasepool {
         int w=argc>1?atoi(argv[1]):5120,n=argc>2?atoi(argv[2]):240;
-        int first=argc>3?atoi(argv[3]):2,last=argc>4?atoi(argv[4]):8;
-        if(n<12 || n>5000 || w<320 || w>7680 || first<2 || last>8 || first>last)return 1;
+        int first=argc>3?atoi(argv[3]):2,last=argc>4?atoi(argv[4]):int(Mode::Haoliang);
+        if(n<12 || n>5000 || w<320 || w>7680 || first<2 || last>int(Mode::Haoliang) || first>last)return 1;
         bool paced=getenv("BLOOM_PACED");
         auto gpu=MTLCreateSystemDefaultDevice();
         if(!gpu)return 2;
@@ -73,7 +73,7 @@ int main(int argc,char **argv){
             double epoch=CACurrentMediaTime();
             for(int j=-24;j<n;j++) @autoreleasepool {
                 double now=(j+24)/24.;
-                double t=fmod(now,item.period);
+                double t=item.period>0?fmod(now,item.period):now;
                 if(mode==Mode::BlackHole)t=round(t*orbitTicksPerSecond)/orbitTicksPerSecond;
                 if(mode==Mode::Inkwell){
                     t=getenv("BLOOM_WRITING")?t:ink::settled;

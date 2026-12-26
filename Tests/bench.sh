@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 ./Scripts/bake-scroll.sh
+./Scripts/bake-aquariums.sh
 xcrun clang++ -std=c++17 -O3 -fobjc-arc -ISource -DBLOOM_METRICS -Wall -Wextra -mmacosx-version-min=13.0 \
     -framework Cocoa -framework Metal -lcompression -framework MetalKit -framework CoreGraphics \
     -framework ImageIO -framework CoreText -framework QuartzCore \

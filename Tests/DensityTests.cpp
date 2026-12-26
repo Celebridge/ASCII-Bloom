@@ -6,7 +6,7 @@
 #include <cstring>
 #include <cstdio>
 int main(){
-    static_assert(std::size(catalog)==7);
+    static_assert(std::size(catalog)==12);
     for(auto item:catalog)assert(item.period==scenePeriod(item.mode));
     for(unsigned bits=0;bits<1024;bits++){
         Density legacy{bits};
@@ -14,7 +14,21 @@ int main(){
         legacy.set(Mode::Dragons,3);legacy.set(Mode::Crane,0);
         assert((legacy.bits&1023)==bits);
     }
-    for(int i:{-1,0,1,9})assert(restoredMode(i)==Mode::BlackHole);
+    for(int i:{-1,0,1,14,100})assert(restoredMode(i)==Mode::BlackHole);
+    for(unsigned bits=0;bits<(1u<<14);bits++){
+        Density legacy{bits};
+        for(auto mode:{Mode::Amber,Mode::Creek,Mode::Garden,Mode::Arowana,Mode::Haoliang}){
+            assert(legacy.get(mode)==1);
+            legacy.set(mode,3);
+        }
+        assert((legacy.bits&0x3fff)==bits);
+    }
+    for(const auto& a:catalog){
+        assert(restoredMode(int(a.mode))==a.mode);
+        for(const auto& b:catalog)if(a.mode!=b.mode){
+            assert(strcmp(a.id,b.id)!=0 && strcmp(a.poster,b.poster)!=0);
+        }
+    }
     Density defaults;
     assert(defaults.inkColumns()==864);
     for(auto spec:catalog)for(int level=0;level<4;level++){

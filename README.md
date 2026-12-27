@@ -2,27 +2,41 @@
   <img src="Preview/Icon.png" width="100" alt="ASCII Bloom pixel black hole">
 </p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">Twelve animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
+<p align="center">Animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
 <p align="center">
-  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>Download for Apple silicon</strong></a> ·
+  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg"><strong>Download v1.15.1 for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#build-from-source">Build from source</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-## Five aquariums
+[![Silver scad at Blue Cape, a rosetail in Spring Grove and yellow-tailed fusiliers in Coral Channel](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
+
+## Build your own aquarium
+
+**[Watch all 17 settings in 75 seconds](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)** · [Aquarium guide](Docs/Aquariums.md) · [Species and swimming styles (中文)](Docs/AquariumFieldGuide.md)
+
+Open **My Aquarium** in the sidebar and pick a habitat. Try **Coastal → Blue Cape** to watch a school of silver scad part around a sea fan and regroup over a stone arch. In **Coral Channel**, follow the yellow tails as the fish bank above the sand.
+
+Choose from 49 fish and shrimp options, including colour and fin varieties. Each habitat shows compatible residents and remembers your choices. Click **Use as Desktop** when you like the result. **Back**, Esc or ⌘[ returns to the controls.
+
+![The My Aquarium editor showing a rosetail under daylight in Spring Grove](Preview/Studio-en.jpg)
+
+For a closer look, open **Spring Grove** and select **Residents → Betta**. Pick one of eight fish, adjust the framing and try a spotlight or daylight. **Amber**, **Green Valley**, **Flooded Forest**, **Sunlit Shoal** and **Spring Grove** keep separate drafts for a community and a solo fish.
+
+## Five preset aquariums
 
 ![Five ASCII aquariums: Amber, Shallow Stream, Green Valley, Arowana and Haoliang](Preview/Aquariums.jpg)
 
 - **Amber**. Fish pass between broad leaves and a terracotta arch in warm, amber light.
 - **Shallow Stream**. Fish turn into the current as it threads between the pebbles.
 - **Green Valley**. A shoal crosses the open channel between planted banks and exposed roots.
-- **Arowana**. A single fish circles a bare tank of dark blue-gray glass. Choose red, golden or silver arowana to see how the light catches their scales.
-- **Haoliang / Penguin Tetras**. A school of silver fish turns together under shafts of light. Dark tail stripes come into view as the fish pass the driftwood.
+- **Arowana**. A single fish circles a bare tank of dark blue-gray glass. Choose red, golden or silver arowana to see how the light catches their scales. They swim independently of pointer movement and taps.
+- **Haoliang / Blackline Tail Tetras**. A school of silver fish turns together under shafts of light. Dark tail stripes come into view as the fish pass the driftwood.
 
-Watch the shrimp up close in Amber, Shallow Stream and Green Valley. In Amber and Green Valley, you can cue a fin display. In Shallow Stream, you can quicken the current. Tap the glass in any tank to see the fish react.
+Watch the shrimp up close in Amber, Shallow Stream and Green Valley. In Amber and Green Valley, you can cue a fin display. In Shallow Stream, you can quicken the current. Tap the glass in a community tank to see the fish react. Solo bettas and arowanas keep swimming undisturbed.
 
-[Download the 1080p aquarium preview](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.10.0/Aquariums-1080p.mp4) · [Artwork and sources](ARTWORKS.md#five-aquariums--五座水族箱) · [Controls and rendering](Docs/Aquariums.md)
+[Watch the five original tanks (v1.10.0)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.10.0/Aquariums-1080p.mp4) · [Artwork and sources](ARTWORKS.md#five-aquariums--五座水族箱) · [Controls and rendering](Docs/Aquariums.md)
 
 ## The character grid
 
@@ -38,13 +52,19 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-**v1.10.0 (build 27)** is available for **Apple silicon**. The native extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified. Earlier versions of Orbit, The Great Wave and The Starry Night were tested on the desktop with **macOS 27.2.1** and one 5K display. We tested locking and unlocking with Orbit and The Starry Night, and display wake with Orbit. On macOS 27.3 all twelve scenes passed the extension snapshot tests. Haoliang also ran on a 5K desktop through the system extension. Lock and unlock with the new tanks have not been tested in a live session.
+**[Download the arm64 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg)** · [SHA-256](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.sha256) · [Release notes](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.15.1)
 
-1. Download the **arm64 DMG** from [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest), drag **ASCII Bloom** to **Applications** and eject the disk image.
+Version **1.15.1 (build 36)** is for Apple silicon. The desktop app targets macOS 13 or later. The experimental wallpaper extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+
+1. Open the disk image, drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use a wallpaper on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose one of the twelve scenes. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use a wallpaper on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose one of the 13 entries. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
-**Distribution note.** The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
+For your custom tank, choose **My Aquarium** in both places. The other 12 entries are the five presets and seven artworks.
+
+All 13 entries passed extension snapshot tests on macOS 27.3. Haoliang also ran on a 5K desktop through the system extension. The aquarium tests simulate locking and unlocking. Earlier versions of Orbit and The Starry Night were tested with a live lock and unlock on a single display.
+
+The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 
 ## The ninth light
 
@@ -52,7 +72,7 @@ On a 16:9 display, set both Wallpaper and Screen Saver to **The Starry Night**. 
 
 All four density settings support the flight on a 16:9 display.
 
-## Seven more scenes
+## Artworks
 
 | [Nine Dragons](Docs/Paper.md#nine-dragons) | [Paper Crane](Docs/Paper.md#paper-crane) |
 | --- | --- |
@@ -82,8 +102,8 @@ All four density settings support the flight on a 16:9 display.
 
 ## Controls
 
-- Each aquarium offers density presets of 432, 576, 720 and 864 columns on a 16:9 display. The default is 576. Orbit, Mid-Autumn, Nine Dragons and Paper Crane also show column presets. The Starry Night, The Great Wave and Impression, Sunrise offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
-- Mouse guidance is available for the aquariums on the desktop and starts off. When enabled, pointer positions stay on your Mac.
+- All aquariums offer 432, 576, 720, 864, 1008 and 1152 columns. Preset tanks start at 576, solo bettas at 864. Orbit, Mid-Autumn, Nine Dragons and Paper Crane also show column presets. The Starry Night, The Great Wave and Impression, Sunrise offer Low, Standard, High and Ultra. Use the app or menu bar to change density.
+- Mouse guidance is available in community tanks and starts off on the desktop. When enabled, pointer positions stay on your Mac.
 - Change speed and brightness, pause, or enable **Open at login**. Login launch is opt-in.
 - Closing the controls keeps the app running. Quitting removes the desktop overlay. A wallpaper chosen in System Settings can keep running independently.
 - Rendering is local. The app does not need an account, network service, camera, screen recording or keystroke access. It reads the system wallpaper selection to avoid drawing twice.
@@ -105,7 +125,7 @@ Move the resulting **ASCII Bloom.app** to Applications before opening it. Keep o
 BLOOM_NATIVE=0 BLOOM_OUTPUT="build/Desktop/ASCII Bloom.app" ./build.sh
 ```
 
-Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. Use `./Tests/aquariums.sh` to exercise all five aquariums. Use `./Tests/paper.sh` to check all nine views, the crane and scene switching, or `./Tests/bench.sh` for off-screen timings. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
+Run `./Tests/run.sh` to check grid stability, loop boundaries, timing and interrupted transitions. Use `./Tests/aquariums.sh` to check aquarium rendering and `./Tests/studio.sh` for stocking, optics and editor behaviour. Use `./Tests/paper.sh` to check all nine views, the crane and scene switching, or `./Tests/bench.sh` for off-screen timings. On a compatible Mac, `./Tests/native.sh` exercises the remote surface and snapshot types without locking the screen. `./Tests/icon.sh` checks the compiled icon assets. Use `./Scripts/package.sh` to make a disk image and SHA-256 file from a local build.
 
 ## Upgrade or uninstall
 

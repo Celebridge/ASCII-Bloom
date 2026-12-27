@@ -50,7 +50,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     Scene _scene;
     NSString *_aquaRoot;
     id<MTLRenderPipelineState> _aquaPipeline;
-    int _aquaLevel[5];
+    int _aquaLevel[6];
     std::unique_ptr<AquaState> _aqua;
     aquarium::Pointer _pointer;
     Mode _lastScene;
@@ -144,6 +144,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         if(!_grid) NSLog(@"Fixed grid unavailable, using rectangles: %@",error);
     }
     _aquariumTime=NAN;
+    _studioPlan=aquarium::recommended(7);
     for(int &v:_aquaLevel)v=1;
     _aquaRoot=[path isEqual:@"Source/Ink.metal"]?@"build/Aquariums":
         [[path stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Aquariums"];
@@ -194,11 +195,14 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells { return [_paper testCells]; }
 #endif
+- (void)setStudioPlan:(aquarium::Plan)plan {
+    if(aquarium::valid(plan))_studioPlan=plan;
+}
 - (void)aquariumPointer:(CGPoint)uv speed:(double)speed { _pointer.set(uv.x,uv.y,speed); }
 - (void)leaveAquarium { _pointer={}; }
 - (void)setWideDisc:(BOOL)on { _scene.setWideDisc(on); }
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode {
-    int level=std::clamp<int>(int(index),0,3);
+    int level=std::clamp<int>(int(index),0,isAquarium(mode)?Density::aquariumLevels-1:Density::levels-1);
     if(isAquarium(mode))_aquaLevel[int(mode)-int(Mode::Amber)]=level;
     else if(isPaper(mode))_paperLevel[mode==Mode::Crane]=level;
     else if(mode==Mode::Inkwell)_inkColumns=576+144*level;
@@ -234,10 +238,11 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     [self enterScene:mode];
     if(isAquarium(mode)){
         if(!_aqua)_aqua=std::make_unique<AquaState>();
-        int columns=Density::aquariumColumns(_aquaLevel[int(mode)-int(Mode::Amber)]);
+        const int level=_aquaLevel[int(mode)-int(Mode::Amber)];
+        const int columns=Density::aquariumColumns(level);
         auto cmd=[_queue commandBuffer];
         double clock=std::isfinite(_aquariumTime)?_aquariumTime:double(time);
-        bool ok=cmd && _aqua->prepare(_aquaRoot,mode,columns,_aquarium) &&
+        bool ok=cmd && _aqua->prepare(_aquaRoot,mode,columns,_aquarium,_studioPlan) &&
             _aqua->encode(_device,_aquaPipeline,cmd,target,_atlas,_draws%3,clock,brightness,_atmosphere,
                           _aquarium,_aquariumCue,_pointer);
         if(!ok){dispatch_semaphore_signal(_freeFrames);return NO;}

@@ -6,6 +6,7 @@
 #import "Playback.hpp"
 #import "Catalog.hpp"
 #include "Density.hpp"
+#include "Aquarium/GlassInput.hpp"
 #include "Scroll.hpp"
 #import <QuartzCore/QuartzCore.h>
 #import <IOSurface/IOSurface.h>
@@ -13,6 +14,8 @@
 #import <os/log.h>
 #include <dlfcn.h>
 #include <limits>
+#include <string>
+#include <utility>
 #import <Security/Security.h>
 #import <bsm/libbsm.h>
 @interface NSXPCConnection (BloomPeer)
@@ -96,8 +99,12 @@ static int wavePercent=defaultWavePercent, dragonPanel=defaultDragon;
 static Playback transport;
 static AquaOptions aquariumOptions;
 static AquaCue aquariumCue;
+static aquarium::Plan studioPlan=aquarium::recommended(7);
+static NSString *studioPlanWire;
+static double studioPlanAnchor=-1;
 static NSString *const aquariumOptionsKey=@"aquariumOptions";
 static NSString *const brightnessKey=@"playbackBrightness";
+static NSString *const studioPlanKey=@"studioPlanV1";
 static ink::Session inkSession;
 // Only the system surface drives the flight. Remote snapshots and a fresh
 // layer after lock/unlock share the same timeline. Picker previews are inert.
@@ -134,9 +141,12 @@ static const double interval=1./24;
 - (void)apply:(NSDictionary *)info;
 - (void)draw;
 - (void)drawOnTick:(double)now;
+- (void)redrawForStudioPlan;
 - (BOOL)acceptsAquariumPointer;
 - (void)clearAquariumPointer;
 - (BOOL)canReportDesktop;
+- (void)controllerProbe:(NSArray *)covered;
+- (BOOL)coveredAt:(double)now;
 - (id)snapshot;
 - (id)remote;
 @end
@@ -147,9 +157,13 @@ static const double interval=1./24;
     double _last;
     CGDirectDisplayID _display;
     Mode _drawnScene;
+    aquarium::Plan _drawnStudio;
+    int _drawnLevel;
+    double _coveredUntil;
     BOOL _desktopRequest, _desktopModeKnown, _inactive;
     BOOL _pointerInside;
     CGPoint _previousPointer;
+    aquarium::GlassInput _draftPointer;
     double _pointerAt;
 }
 - (instancetype)initWithRequest:(NSDictionary *)info {
@@ -191,6 +205,7 @@ static const double interval=1./24;
 }
 - (Mode)sceneMode { return _scene->mode; }
 - (void)prepareForAcquire {
+    _coveredUntil=0;
     _desktopRequest=NO;
     _desktopModeKnown=NO;
     _inactive=NO;
@@ -223,6 +238,7 @@ static const double interval=1./24;
     }
     double now=CACurrentMediaTime();
     _mood.present(stage,now);
+    if(stage!=Stage::Desktop || _suspended || _preview)_coveredUntil=0;
     if(!_preview && !_suspended && (_scene->mode==Mode::Starry || _scene->mode==Mode::BlackHole || _scene->mode==Mode::Inkwell) && now-lastNotice>1.0 && info[@"presentationMode"]){
         if([_mode isEqual:@"locked"])notifyFlight(true,now);
         else if([_mode isEqual:@"default"] && !(notified&&locked))notifyFlight(false,now);
@@ -240,7 +256,7 @@ static const double interval=1./24;
 - (BOOL)acceptsAquariumPointer {
     // Older host requests may omit presentation details. They can still
     // render, but pointer sampling needs a confirmed desktop presentation.
-    return aquariumOptions.pointer && isAquarium(_scene->mode) && !aquariumOptions.close(_scene->mode) &&
+    return aquariumOptions.pointer && AquaOptions::interactive(_scene->mode,studioPlan.habitat) && !aquariumOptions.close(_scene->mode) &&
         !_preview && _desktopRequest && _desktopModeKnown && [_mode isEqual:@"default"] &&
         _display && !_suspended && !_inactive && !_expires && !asleep && !locked && !paused;
 }
@@ -248,6 +264,7 @@ static const double interval=1./24;
     if(_pointerInside) [_renderer leaveAquarium];
     _pointerInside=NO;
     _previousPointer=CGPointZero;
+    _draftPointer.clear();
     _pointerAt=0;
 }
 - (void)sampleAquariumPointer:(double)now {
@@ -263,7 +280,12 @@ static const double interval=1./24;
     CFRelease(event);
     if(!CGRectContainsPoint(bounds,point)) { [self clearAquariumPointer]; return; }
 
-    if(!_pointerInside || !CGPointEqualToPoint(point,_previousPointer)) {
+    if(_scene->mode==Mode::Studio){
+        const auto size=bounds.size;
+        CGPoint uv=CGPointMake((point.x-bounds.origin.x)/size.width,(point.y-bounds.origin.y)/size.height);
+        _draftPointer.observe(uv.x,uv.y);
+        if(_draftPointer.sample(now,size.width/size.height))[_renderer aquariumPointer:uv speed:_draftPointer.speed];
+    }else if(!_pointerInside || !CGPointEqualToPoint(point,_previousPointer)) {
         double height=bounds.size.height;
         double speed=_pointerInside?hypot(point.x-_previousPointer.x,point.y-_previousPointer.y)/
             (height*std::max(.010,now-_pointerAt)):0.;
@@ -281,6 +303,7 @@ static const double interval=1./24;
         _renderer.aquariumCue=aquariumCue;
         _renderer.aquariumTime=transport.cursor(now);
     }
+    if(_scene->mode==Mode::Studio) _renderer.studioPlan=studioPlan;
     _renderer.wavePercent=wavePercent;
     _renderer.dragonPanel=dragonPanel;
     auto frame=transport.frame(now,_scene->period);
@@ -308,8 +331,15 @@ static const double interval=1./24;
     _cadence.wake(now);
 }
 - (void)drawOnTick:(double)now {
+    if([self coveredAt:now])return;
     bool desktop=!_preview && !locked && [_mode isEqual:@"default"];
     if(_cadence.due(now,_scene->mode,renderSpeed,desktop,visitor))[self draw];
+}
+- (void)redrawForStudioPlan {
+    [self clearAquariumPointer];
+    // The rate limit must not drop the only redraw when playback is paused.
+    if(_preview) _last=0;
+    if(!_suspended) [self draw];
 }
 - (void)draw {
     double now=CACurrentMediaTime();
@@ -324,6 +354,10 @@ static const double interval=1./24;
     if(drawable && [_renderer renderTo:drawable.texture drawable:drawable time:frame.seconds mode:_scene->mode brightness:light]) {
         _last=CACurrentMediaTime();
         _drawnScene=_scene->mode;
+        if(_drawnScene==Mode::Studio){
+            _drawnStudio=_renderer.studioPlan;
+            _drawnLevel=std::min(densities.get(Mode::Studio),aquarium::studioMaxLevel(_drawnStudio.habitat));
+        }
         if(_renderer.draws==1 || _renderer.draws==48) os_log(journal,"presented %{public}lu frames preview=%d scene=%{public}s",(unsigned long)_renderer.draws,_preview,_scene->id);
     }
 }
@@ -335,8 +369,32 @@ static const double interval=1./24;
 - (void)reportDesktop {
     if(![self canReportDesktop]) return;
     NSString *status=[NSString stringWithFormat:@"%u,%d,%.6f",_display,int(_drawnScene),CACurrentMediaTime()];
+    if(_drawnScene==Mode::Studio)
+        status=[status stringByAppendingFormat:@",%d,%s",_drawnLevel,aquarium::encode(_drawnStudio).c_str()];
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.live"
         object:status userInfo:nil deliverImmediately:YES];
+}
+- (BOOL)coveredAt:(double)now {
+    return now<_coveredUntil && !locked && !_preview && !_expires && !_suspended &&
+           _desktopRequest && _desktopModeKnown && [_mode isEqual:@"default"];
+}
+- (void)controllerProbe:(NSArray *)covered {
+    // A desktop chosen in the app can cover a different system choice.
+    // No permanent pause is stored. A lock, a recycled surface, an explicit
+    // release or a missing heartbeat restores this surface's own cadence.
+    const double now=CACurrentMediaTime();
+    BOOL held=[self coveredAt:now];
+    if(_display && [covered isKindOfClass:NSArray.class] && [covered containsObject:@(_display)] &&
+       !_preview && !locked && [_mode isEqual:@"default"]){
+        _coveredUntil=now+3.5;
+        if([self coveredAt:now]){
+            if(!held)[self clearAquariumPointer];
+            return;
+        }
+    }
+    _coveredUntil=0;
+    if(held&&!asleep&&!_suspended)[self draw];
+    [self reportDesktop];
 }
 - (id)snapshot {
     // Render from the same scene and clock, never from the user's desktop.
@@ -379,31 +437,67 @@ static bool validAquariumCueTime(double time) {
     return time==-1e12 || (std::isfinite(time) && fabs(time)<=1e10);
 }
 static bool validBrightness(double value) { return value>=.5 && value<=1.35; }
+static constexpr NSUInteger transportLimit=384;
+static bool decodeStudioPlan(const std::string &wire,aquarium::Plan &plan) {
+    if(wire.empty() || wire.size()>transportLimit) return false;
+    for(const unsigned char c:wire) {
+        if(!((c>='0' && c<='9') || (c>='A' && c<='Z') || (c>='a' && c<='z'))) return false;
+    }
+    return aquarium::decode(wire,plan);
+}
+
+static bool updateStudioPlan(const aquarium::Plan &plan,const std::string &wire,double anchor,NSUserDefaults *defaults) {
+    // Only a complete, validated packet reaches this point. A late packet
+    // must not overwrite a design already published at a newer anchor.
+    if(wire.empty() || anchor<studioPlanAnchor) return false;
+    studioPlanAnchor=anchor;
+    NSString *encoded=@(wire.c_str());
+    if([studioPlanWire isEqual:encoded]) return false;
+    studioPlan=plan;
+    studioPlanWire=encoded;
+    [defaults setObject:encoded forKey:studioPlanKey];
+    return true;
+}
+
 struct TransportPacket {
     double base=0,anchor=0,rate=0,lum=0;
     int strength=defaultWavePercent,columns=0,hidden=0,chapter=defaultDragon;
-    unsigned bits=0,aquariumBits=0;
+    unsigned long long bits=0;
+    unsigned aquariumBits=0;
     AquaCue cue;
     int fields=0;
+    std::string studioWire;
+    aquarium::Plan studio{};
 
-    bool hasAquarium() const { return fields==13; }
+    bool hasAquarium() const { return fields>=13; }
 
     bool read(NSString *message,double now) {
-        if(![message isKindOfClass:NSString.class] || message.length>256) return false;
+        if(![message isKindOfClass:NSString.class] || message.length>transportLimit) return false;
+        const NSUInteger length=[message lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
+        if(length>transportLimit) return false;
         const char *bytes=message.UTF8String;
         if(!bytes) return false;
         int consumed=0;
-        fields=sscanf(bytes,"%lf,%lf,%lf,%lf,%d,%d,%u,%d,%d,%u,%d,%lf,%lf%n",
+        fields=sscanf(bytes,"%lf,%lf,%lf,%lf,%d,%d,%llu,%d,%d,%u,%d,%lf,%lf%n",
             &base,&anchor,&rate,&lum,&strength,&columns,&bits,&hidden,&chapter,
             &aquariumBits,&cue.scene,&cue.show,&cue.knock,&consumed);
-        if(fields<4 || (fields>=9 && scroll::select(chapter)!=chapter) || strength<0 || strength>100 ||
+        if(fields<4 || (fields>=7 && bits>=Density::limit) || (fields>=9 && scroll::select(chapter)!=chapter) || strength<0 || strength>100 ||
             (fields>=8 && hidden!=0 && hidden!=1) || !std::isfinite(base) || fabs(base)>1e10 ||
             !std::isfinite(anchor) || fabs(anchor-now)>10 || !(rate==0 || rate==.5 || rate==1 || rate==1.5) ||
             !validBrightness(lum)) return false;
-        // Earlier versions supplied only 4–9 fields. The new settings and
-        // action times are one optional suffix and must arrive together.
-        return fields<=9 || (hasAquarium() && bytes[consumed]=='\0' && AquaOptions::valid(aquariumBits) &&
-            (cue.scene==0 || isAquarium(Mode(cue.scene))) && validAquariumCueTime(cue.show) && validAquariumCueTime(cue.knock));
+        // Read the original 4–9 fields and the optional aquarium settings
+        // first. The Studio design is separately optional for older apps.
+        if(fields<=9) return true;
+        if(!hasAquarium() || !AquaOptions::valid(aquariumBits) ||
+            (cue.scene!=0 && !isAquarium(Mode(cue.scene))) || !validAquariumCueTime(cue.show) ||
+            !validAquariumCueTime(cue.knock)) return false;
+        if(NSUInteger(consumed)==length) return true;
+        if(NSUInteger(consumed)>length || bytes[consumed]!=',') return false;
+        std::string encoded(bytes+consumed+1,length-consumed-1);
+        if(!decodeStudioPlan(encoded,studio)) return false;
+        studioWire=std::move(encoded);
+        fields=14;
+        return true;
     }
 };
 
@@ -432,7 +526,21 @@ static void beginObserving() {
     NSInteger savedAquarium=[defaults integerForKey:aquariumOptionsKey];
     if(savedAquarium>=0 && NSUInteger(savedAquarium)<=std::numeric_limits<unsigned>::max())
         aquariumOptions=AquaOptions::decode(unsigned(savedAquarium));
+    NSString *savedStudio=[defaults objectForKey:studioPlanKey];
+    if([savedStudio isKindOfClass:NSString.class] && savedStudio.length<=transportLimit) {
+        const char *bytes=savedStudio.UTF8String;
+        aquarium::Plan restored;
+        if(bytes && decodeStudioPlan({bytes,[savedStudio lengthOfBytesUsingEncoding:NSUTF8StringEncoding]},restored)) {
+            studioPlan=restored;
+            studioPlanWire=[savedStudio copy];
+        }
+    }
     inkSession.speed(CACurrentMediaTime(),renderSpeed);
+    NSDictionary *session=CFBridgingRelease(CGSessionCopyCurrentDictionary());
+    if([session[@"CGSSessionScreenIsLocked"] boolValue]){
+        locked=YES;
+        notifyFlight(true,CACurrentMediaTime());
+    }
     observations=YES; slots=[NSMutableDictionary dictionary]; bindings=[NSMutableDictionary dictionary];
     NSOperationQueue *main=NSOperationQueue.mainQueue;
     NSNotificationCenter *ws=NSWorkspace.sharedWorkspace.notificationCenter;
@@ -457,20 +565,20 @@ static void beginObserving() {
             os_log(journal,"lock notification=%d",locked);
         }];
     }
-    [dc addObserverForName:@"local.asciibloom.wallpaper.probe" object:nil queue:main usingBlock:^(NSNotification *){
-        for(OrbitSurface *s in bindings.allValues) [s reportDesktop];
+    [dc addObserverForName:@"local.asciibloom.wallpaper.probe" object:nil queue:main usingBlock:^(NSNotification *n){
+        for(OrbitSurface *s in bindings.allValues) [s controllerProbe:n.userInfo[@"covered"]];
     }];
     [dc addObserverForName:prefsNote object:nil queue:main usingBlock:^(NSNotification *n){
         TransportPacket packet;
         double now=CACurrentMediaTime();
         if(!packet.read(n.object,now)) return;
-        const auto &[base,anchor,rate,lum,strength,columns,hidden,chapter,bits,aquariumBits,cue,fields]=packet;
+        const auto &[base,anchor,rate,lum,strength,columns,hidden,chapter,bits,aquariumBits,cue,fields,studioWire,studio]=packet;
         BOOL butterflyChanged=fields>=8 && hideInkButterfly!=BOOL(hidden);
         transport.sync(base,anchor,rate);
         savePlaybackAnchor(defaults,base,anchor,rate);
         inkSession.speed(now,rate);
         if(rate==0&&fabs(base-78)<.001)inkSession.hold(now);
-        if(fields>=7 && bits<Density::limit)densities.bits=bits;
+        if(fields>=7)densities.bits=static_cast<unsigned>(bits);
         else if(fields==6 && (columns==576||columns==720||columns==864||columns==1008))
             densities.set(Mode::Inkwell,(columns-576)/144);
         if([defaults integerForKey:@"sceneDensities"]!=densities.bits || ![defaults objectForKey:@"sceneDensities"])
@@ -497,12 +605,16 @@ static void beginObserving() {
             [defaults setDouble:rate forKey:@"playbackRate"];
         if([defaults doubleForKey:brightnessKey]!=lum)
             [defaults setDouble:lum forKey:brightnessKey];
+        bool studioChanged=updateStudioPlan(studio,studioWire,anchor,defaults);
         light=lum; renderSpeed=rate; paused=rate==0;
         os_log(journal,"playback rate=%.2f, wave=%d, paused=%d",rate,wavePercent,paused);
         if(paused && fabs(base-waveKeySecond)<.001) os_log(journal,"reference shutter at 10 seconds");
         for(OrbitSurface *s in slots.allValues) {
-            if(![s acceptsAquariumPointer]) [s clearAquariumPointer];
-            if(!s.suspended) [s draw];
+            if(studioChanged && s.sceneMode==Mode::Studio) [s redrawForStudioPlan];
+            else {
+                if(![s acceptsAquariumPointer]) [s clearAquariumPointer];
+                if(!s.suspended) [s draw];
+            }
         }
         reschedule();
     }];
@@ -670,7 +782,7 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=12 || BloomScenes().count!=std::size(::catalog))return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=13 || BloomScenes().count!=std::size(::catalog))return 5;
     [s apply:@{@"presentationMode":@"default",@"activityState":@"active"}];
     [s draw];
     if(!s.canReportDesktop)return 27;
@@ -719,6 +831,14 @@ int BloomProbe(id catalog) {
         NSString *message=[[legacy subarrayWithRange:NSMakeRange(0,count)] componentsJoinedByString:@","];
         if(!packet.read(message,100000) || packet.fields!=int(count)) return 18;
     }
+    // The Haoliang high-density flag occupies the unsigned top bit.
+    // Reject a wider value instead of silently wrapping into a legacy grid.
+    TransportPacket top;
+    if(!top.read(@"78,100000,0.5,1,25,864,4294967295",100000) || top.bits!=UINT32_MAX)return 47;
+    for(NSString *bad in @[@"78,100000,0.5,1,25,864,4294967296",@"78,100000,0.5,1,25,864,-1"]){
+        TransportPacket invalid;
+        if(invalid.read(bad,100000))return 48;
+    }
     AquaOptions options;
     if(options.pointer || aquariumOptions.pointer) return 19;
     options.pointer=true;
@@ -748,7 +868,8 @@ int BloomProbe(id catalog) {
     for(const auto &spec: ::catalog) if(isAquarium(spec.mode)) {
         for(NSString *stage in @[@"idle",@"locked",@"default"]) {
             [s apply:@{@"scene":@(spec.id),@"presentationMode":stage,@"preview":@NO,@"activityState":@"active"}];
-            BOOL accepts=display && [stage isEqual:@"default"] && !options.close(spec.mode);
+            BOOL accepts=display && [stage isEqual:@"default"] && !options.close(spec.mode) &&
+                         spec.mode!=Mode::Arowana && !(spec.mode==Mode::Studio && studioPlan.habitat==4);
             if(s.acceptsAquariumPointer!=accepts) return 23;
             if(s.sceneMode!=spec.mode || ![s snapshot] || s.renderer.aquariumTime!=mediaTime ||
                s.renderer.aquarium.packed()!=options.packed() || s.renderer.aquariumCue.show!=packet.cue.show) return 24;
@@ -763,9 +884,94 @@ int BloomProbe(id catalog) {
     [s apply:@{@"activityState":@"active"}];
     if(s.acceptsAquariumPointer) return 26;
 
+    [s apply:@{@"scene":@"studio",@"presentationMode":@"default",@"preview":@NO}];
+    const std::string initialStudio=aquarium::encode(aquarium::recommended(7));
+    if(s.sceneMode!=Mode::Studio || ![s snapshot] || aquarium::encode(s.renderer.studioPlan)!=initialStudio) return 32;
+    OrbitSurface *picker=[[OrbitSurface alloc] initWithRequest:@{@"width":@576,@"height":@324,@"scale":@1,@"preview":@YES}];
+    [picker apply:@{@"scene":@"studio",@"presentationMode":@"default",@"preview":@YES}];
+    if(!picker.remote || picker.acceptsAquariumPointer || ![picker snapshot] ||
+       aquarium::encode(picker.renderer.studioPlan)!=initialStudio) return 33;
+
+    auto studioMessage=[&](const std::string &wire,double anchor){
+        return [NSString stringWithFormat:@"78,%.0f,0.5,1,25,864,3,0,7,%u,0,-1000000000000,-1000000000000,%@",
+            anchor,options.packed(),@(wire.c_str())];
+    };
+    const std::string published=aquarium::encode(aquarium::recommended(0));
+    NSString *newMessage=studioMessage(published,100001);
+    TransportPacket updated;
+    if(published==initialStudio || !updated.read(newMessage,100001) || updated.fields!=14 ||
+       !updated.hasAquarium() || !updateStudioPlan(updated.studio,updated.studioWire,updated.anchor,nil)) return 34;
+    paused=YES;
+    [s redrawForStudioPlan];
+    if(![s snapshot] || aquarium::encode(s.renderer.studioPlan)!=published) return 35;
+    [s apply:@{@"presentationMode":@"locked"}];
+    [picker redrawForStudioPlan];
+    if(s.acceptsAquariumPointer || ![s snapshot] || ![picker snapshot] ||
+       aquarium::encode(s.renderer.studioPlan)!=published || aquarium::encode(picker.renderer.studioPlan)!=published) return 36;
+    paused=NO;
+
+    TransportPacket stale;
+    if(!stale.read(studioMessage(initialStudio,100000),100001) ||
+       updateStudioPlan(stale.studio,stale.studioWire,stale.anchor,nil) ||
+       updateStudioPlan(packet.studio,packet.studioWire,packet.anchor,nil)) return 37;
+    unichar zero=0;
+    NSString *embeddedNul=[newMessage stringByAppendingString:[NSString stringWithCharacters:&zero length:1]];
+    NSString *oversized=[newMessage stringByPaddingToLength:transportLimit+1 withString:@"a" startingAtIndex:0];
+    std::string invalidStock=published;
+    invalidStock.replace(3,2,"ff");
+    for(NSString *bad in @[studioMessage("",100002),studioMessage("notaplan",100002),
+                           studioMessage(invalidStock,100002),[newMessage stringByAppendingString:@",EXTRA"],
+                           embeddedNul,oversized]) {
+        TransportPacket invalid;
+        if(invalid.read(bad,100002)) return 38;
+    }
+    if(![s snapshot] || aquarium::encode(s.renderer.studioPlan)!=published) return 39;
+
+    // Warm switch from the legacy wire to a portrait, then change light,
+    // density and presentation. Never let a covered desktop pause a lock view.
+    auto portrait=aquarium::recommended(13);
+    portrait.framing=2;
+    std::string wire=aquarium::encode(portrait);
+    TransportPacket portraitPacket;
+    if(wire.size()!=106 || !portraitPacket.read(studioMessage(wire,100003),100003) ||
+        !updateStudioPlan(portraitPacket.studio,portraitPacket.studioWire,portraitPacket.anchor,nil))return 40;
+    for(int n:{3,5,4,1,3}){
+        densities.set(Mode::Studio,n);
+        [s apply:@{@"presentationMode":@"default",@"preview":@NO,@"activityState":@"active"}];
+        if(![s snapshot] || s.renderer.studioPlan!=portrait || s.acceptsAquariumPointer)return 41;
+        if(![picker snapshot] || picker.renderer.studioPlan!=portrait)return 42;
+    }
+    if(display){
+        [s controllerProbe:@[@(display)]];
+        [picker controllerProbe:@[@(display)]];
+        if(![s coveredAt:CACurrentMediaTime()]||[s coveredAt:CACurrentMediaTime()+5]||
+           [picker coveredAt:CACurrentMediaTime()])return 43;
+        [s apply:@{@"presentationMode":@"locked"}];
+        if([s coveredAt:CACurrentMediaTime()] || ![s snapshot] || s.renderer.studioPlan!=portrait)return 44;
+        [s apply:@{@"scene":@"haoliang",@"presentationMode":@"idle"}];
+        if([s coveredAt:CACurrentMediaTime()] || ![s snapshot] || s.sceneMode!=Mode::Haoliang)return 45;
+    }
+    for(int h=10;h<aquarium::habitatCount;h++){
+        auto choice=aquarium::recommended(h);
+        auto payload=aquarium::encode(choice);
+        TransportPacket design;
+        if(!design.read(studioMessage(payload,100004+h),100004+h) || design.studio!=choice)return 49;
+        densities.set(Mode::Studio,h%2?5:4);
+        if(!updateStudioPlan(design.studio,design.studioWire,design.anchor,nil))return 50;
+        [s apply:@{@"scene":@"studio",@"presentationMode":@"default",@"preview":@NO}];
+        [s redrawForStudioPlan];
+        if(![s snapshot] || s.renderer.studioPlan!=choice)return 46;
+    }
+    // A legacy scene can carry the high bit without changing its catalogue id.
+    densities.set(Mode::Haoliang,5);
+    [s apply:@{@"scene":@"haoliang",@"presentationMode":@"default",@"preview":@NO}];
+    if(![s snapshot] || s.sceneMode!=Mode::Haoliang || !(densities.bits&0x80000000u))return 51;
+    NSLog(@"Spring, portrait and open-water layouts, density updates, desktop coverage and Lock Screen handoff verified");
+
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"All twelve picker entries and scene snapshots verified, including nine dragon chapters and five aquariums");
+    NSLog(@"All thirteen picker entries and scene snapshots verified, including nine dragon chapters and My Aquarium");
     NSLog(@"Legacy transport, double-precision aquarium clock and aquarium pointer gating verified");
+    NSLog(@"Published Studio design reaches existing desktop, Lock Screen and picker surfaces; invalid and old plans are ignored");
     return 0;
 }

@@ -1,41 +1,82 @@
-  void triangle(int a,int b,int c,int material,int winding=0){
+  #include "FishLight.inc"
+  template<bool lit=false,bool clear=false> void triangle(int a,int b,int c,int material,int winding=0){
     const double ax=vx[int(a)],ay=vy[int(a)],bx=vx[int(b)],by=vy[int(b)],cx=vx[int(c)],cy=vy[int(c)];
     const double abx=bx-ax,aby=by-ay,acx=cx-ax,acy=cy-ay,d=abx*acy-aby*acx;
     if((winding*d>0)||abs(d)<.0001)return;
-    const double x0=max(0,ceil(min(ax,bx,cx))),y0=max(0,ceil(min(ay,by,cy)));
-    const double x1=min(wx-1,floor(max(ax,bx,cx))),y1=min(hy-1,floor(max(ay,by,cy)));
-    if(x1<x0||y1<y0)return;
+    const double left=max(0,ceil(min(ax,bx,cx))),top=max(0,ceil(min(ay,by,cy)));
+    const double right=min(wx-1,floor(max(ax,bx,cx))),bottom=min(hy-1,floor(max(ay,by,cy)));
+    if(right<left||bottom<top)return;
+    // The clipped limits already lie on sample coordinates. Keep the loop
+    // bounds in that integer representation through the raster walk.
+    const int x0=int(left),x1=int(right),y0=int(top),y1=int(bottom);
     const double inverse=1/d,ux=acy*inverse,uy=-acx*inverse,vx0=-aby*inverse,vy0=abx*inverse;
     const double za=vz[int(a)],zb=vz[int(b)]-za,zc=vz[int(c)]-za,la=vl[int(a)],lb=vl[int(b)]-la,lc=vl[int(c)]-la;
+    double sa=0,sb=0,sc=0,ha=0,hb=0,hc=0;
+    if constexpr(lit){
+      sa=vertexSheen[a];sb=vertexSheen[b]-sa;sc=vertexSheen[c]-sa;
+      ha=vertexHue[a];hb=vertexHue[b]-ha;hc=vertexHue[c]-ha;
+    }
     for(int y=y0;y<=y1;y++){
+      const int cellRow=(y/MY)*W;
       int k=y*wx+x0;double u=(x0-ax)*ux+(y-ay)*uy,v=(x0-ax)*vx0+(y-ay)*vy0;
       for(int x=x0;x<=x1;x++,k++,u+=ux,v+=vx0){
         if(u<-.0005||v<-.0005||u+v>1.0005)continue;
         const double z=za+zb*u+zc*v;
         if(z<zz[int(k)])continue;
-        occupied[(y/MY)*W+x/MX]=1;
-        zz[int(k)]=z;lum[int(k)]=la+lb*u+lc*v;mat[int(k)]=material;glimmer[int(k)]=spectral;
+        if constexpr(clear){
+          // A near pectoral fin changes the surface of the body beneath it.
+          // Its membrane outside the body transmits the water instead.
+          if(zz[k]>-6.f && zz[k]>waterDepth[cellRow+x/MX] && !(mat[k]&finInk)){
+            const double value=la+lb*u+lc*v;
+            const double alpha=finOpacity(material&~finInk,value);
+            if(alpha<.82){
+              lum[k]=mix(lum[k],.81*lum[k]+.22*value,alpha);
+              continue;
+            }
+          }
+        }
+        occupied[cellRow+x/MX]=1;
+        zz[int(k)]=z;lum[int(k)]=la+lb*u+lc*v;mat[int(k)]=material;
+        if constexpr(lit){
+          const int shine=int(.5+14*clip(sa+sb*u+sc*v));
+          const int color=int(.5+15*clip(ha+hb*u+hc*v));
+          glimmer[k]=(shine<<4)|color;
+        }else glimmer[int(k)]=spectral;
       }
     }
   }
-  int world(double s,double h,double r,double k,double bias=0){
+  struct FishSection {
+    double x,y,z,sx,sy,sz;
+  };
+  FishSection crossSection(double s)const{
+    const double u=clip(s*32,0,31.99999);
+    const int n=int(u),m=n+1;
+    const double q=u-n;
+    return {mix(spineX[n],spineX[m],q),mix(spineY[n],spineY[m],q),
+            mix(spineZ[n],spineZ[m],q),mix(sideX[n],sideX[m],q),
+            mix(sideY[n],sideY[m],q),mix(sideZ[n],sideZ[m],q)};
+  }
+  int world(const FishSection& section,double h,double r,double k,double bias=0){
     h*=slim;
-    const double u=clip(s*32,0,31.99999);int n=int(u),m=n+1;double q=u-n;
-    const double x=mix(spineX[int(n)],spineX[int(m)],q)+fishL*(upX*h+mix(sideX[int(n)],sideX[int(m)],q)*r);
-    const double y=mix(spineY[int(n)],spineY[int(m)],q)+fishL*(upY*h+mix(sideY[int(n)],sideY[int(m)],q)*r);
-    const double z=mix(spineZ[int(n)],spineZ[int(m)],q)+fishL*(upZ*h+mix(sideZ[int(n)],sideZ[int(m)],q)*r);
-    const double lens=habitatID==haoliang?1.52:eye;
+    const double x=section.x+fishL*(upX*h+section.sx*r);
+    const double y=section.y+fishL*(upY*h+section.sy*r);
+    const double z=section.z+fishL*(upZ*h+section.sz*r);
+    const double lens=customStock?exhibitEye:habitatID==haoliang?1.52:eye;
     const double mag=lens/(lens-z),id=vertexCount++;
     vx[int(id)]=(.5+x*mag/ar)*wx-.5;
-    vy[int(id)]=((habitatID==haoliang?.457:centre)-y*mag)*hy-.5;
+    vy[int(id)]=((habitatID==haoliang&&!customStock?.457:centre)-y*mag)*hy-.5;
     vz[int(id)]=z+bias*fishL;
     vl[int(id)]=k;
     return id;
   }
+  int world(double s,double h,double r,double k,double bias=0){
+    return world(crossSection(s),h,r,k,bias);
+  }
   void sheet(double ax,double ay,double bx,double by,double cx,double cy,double dx,double dy,double l0,double l1,int material=2,double z=0,double bias=0){
     const double a=world(ax,ay,z,l0,bias),b=world(bx,by,z,l1,bias);
     const double c=world(cx,cy,z,l1,bias),d=world(dx,dy,z,l0,bias);
-    triangle(a,b,c,material);triangle(a,c,d,material);
+    const int ink=customStock?material|finInk:material;
+    triangle(a,b,c,ink);triangle(a,c,d,ink);
   }
   void tetra(const Fish&f){
     vertexCount=0;
@@ -46,7 +87,9 @@
     fishL=f.L;slim=f.type==10?1:f.type==0?.78:f.type==1?.70:f.type==3?.99:f.type==6?.747:f.type==9?.623:f.type==7||f.type==8?.978:.89;
     const double length=fishL/32;
     double x=0,y=0,z=0;
-    const double amplitude=(f.type==7||f.type==8?.267+.089*sin(f.bias+time*2.0):f.type==10?.59:.56)+.17*f.panic+.10*min(abs(f.turn),1)+.053*sin(f.bias+time*1.4);
+    const double stroke=f.type==7||f.type==8?.267+.089*sin(f.bias+time*2.0):f.type==10?.59:.56;
+    const double coast=customStock && (f.type==15||f.type==16||f.type==20||f.type==23)?.76:1.;
+    const double amplitude=stroke*coast+.17*f.panic+.10*min(abs(f.turn),1)+.053*sin(f.bias+time*1.4);
     for(int j=0;j<=32;j++){
       const double s=j/32.;
       const double yaw=(.036+amplitude*s*s*s)*sin(f.beat-6.28*s)+.39*f.turn*s*s;
@@ -60,14 +103,17 @@
     const double tx=f.x-spineX[int(11)],ty=f.y-spineY[int(11)],tz=f.z-spineZ[int(11)];
     for(int j=0;j<=32;j++){spineX[int(j)]+=tx;spineY[int(j)]+=ty;spineZ[int(j)]+=tz;}
     if(f.type==10){penguin(f,fi,fj,fk,SZ);return;}
+    if(customStock && f.type>=10){studioFish(f);return;}
     const int species=f.type;
     const bool neon=species==0,pencil=species==1,emperor=species==3,congo=species==4||species==5,
         show=species==6,cat=species==7||species==8,panda=species==7,brook=species==9;
-    const double sideView=abs(SZ),pulse=.5+.5*sin(f.bias+f.roll*3.2+time*.94+f.x*4.6);
+    const auto light=customStock?fishLight(f):FishLight{};
+    const double sideView=abs(SZ),pulse=customStock?.28+.37*light.sun+.31*sideView:
+      .5+.5*sin(f.bias+f.roll*3.2+time*.94+f.x*4.6);
     const double cover=clip(.81+f.z*.54,.43,1.10);
-    const double gain=cover*(.94+.055*pulse+.10*sideView);
+    const double gain=customStock?light.gain:cover*(.94+.055*pulse+.10*sideView);
     const double lift=show?clip(f.spread):0, sway=sin(f.beat)*.009;
-    spectral=int(255*pulse);
+    spectral=customStock?plainInk:int(255*pulse);
     // Each fin is a membrane. Its leading ray is broader and the last
     // couple of cells are just the tips where the isolated filament ends.
     const double fin=(.51+.22*pulse)*gain,tip=.69*gain;
@@ -154,10 +200,21 @@
     // fish space so even the stripe on a turning fish can become edge-on.
     const int base=vertexCount;
     const double glint=.12*sq(pulse)+.12*sideView;
+    const auto finish=customStock?scaleFinish(species):ScaleFinish{};
+    const double keyUp=.45*upX+.81*upY+.36*upZ;
     for(int n=0;n<16;n++){
       double s=body[n][0],h=body[n][1],r=body[n][2],c=body[n][3];
       if(cat){c+=-.070*fade(.26,0,s)+.013*sin(5*s);h*=.97+.175*fade(.45,.08,s);r*=1.12;}
       if(show)h*=.885;
+      if(customStock){
+        r*=1.+(cat?.12:.17)*fade(.72,.11,s);
+        if(!cat)h*=1.+.05*fade(.14,.40,s)*fade(.73,.51,s);
+      }
+      const int station=int(s*32+.5);
+      const auto direction=customStock?scaleNormal(light,station):ScaleNormal{};
+      const double keySide=.45*sideX[station]+.81*sideY[station]+.36*sideZ[station];
+      const auto &prev=body[std::max(0,n-1)],&next=body[std::min(15,n+1)];
+      const double slope=customStock?(next[2]-prev[2])/(next[0]-prev[0]):0;
       for(int q=0;q<samples;q++){
         const double a=profile[q][0],b=profile[q][1];
         double y=c+h*a;
@@ -166,13 +223,21 @@
         if(n==5)l*=.81;
         if(n==0)l*=.73;
         if(a<-.74)l*=.80;
-        world(s,y,r*b,l);
+        if(customStock){
+          const double detail=n==0?.71:n==5?.86:n==6?1.06:1.;
+          litScale(light,direction,finish,s,y,r*b,a*r/h,b,slope,detail,n,q);
+        }else{
+          const double flank=a*r/h;
+          const double direct=clip((flank*keyUp+b*keySide)/sqrt(sq(flank)+sq(b)));
+          if(habitatID!=haoliang)l*=.84+.15*direct+.13*abs(b);
+          world(s,y,r*b,l);
+        }
         if(!n||!q)continue;
         int p=base+(n-1)*samples+q-1;
         double m=.5*(a+profile[q-1][0]),u=.5*(s+body[n-1][0]);
         int pigment=1;
         if(neon){
-          pigment=m>-.083&&m<.534&&u>.081&&u<.762?4:(u>.143&&m<-.07?3:11);
+          pigment=m>-.083&&m<.534&&u>.081&&u<.762?4:(u>(customStock?.398:.143)&&m<-.07?3:11);
         }else if(pencil){
           pigment=m>-.31&&m<.24?7:m>.24?8:9;
         }else if(emperor){
@@ -195,13 +260,23 @@
           if(u>.67&&m<.45)pigment=19;
           if(m>.19&&m<.54&&u>.124) pigment=8;
         }else pigment=m>.57?8:9;
-        triangle(p,p+1,p+samples,pigment);
-        triangle(p+samples,p+1+samples,p+1,pigment);
+        if(customStock){
+          triangle<true>(p,p+1,p+samples,pigment);
+          triangle<true>(p+samples,p+1+samples,p+1,pigment);
+        }else{
+          triangle(p,p+1,p+samples,pigment);
+          triangle(p+samples,p+1+samples,p+1,pigment);
+        }
       }
       if(n>0){
         int i=base+(n-1)*samples;
         int c0=cat?20:neon?3:8;
-        triangle(i+samples-1,i,i+samples*2-1,c0);triangle(i+2*samples-1,i+samples,i,c0);
+        if(customStock){
+          triangle<true>(i+samples-1,i,i+samples*2-1,c0);
+          triangle<true>(i+2*samples-1,i+samples,i,c0);
+        }else{
+          triangle(i+samples-1,i,i+samples*2-1,c0);triangle(i+2*samples-1,i+samples,i,c0);
+        }
       }
     }
     for(int side=-1;side<=1;side+=2){
@@ -210,15 +285,18 @@
       const int pa=world(.177,-.015,qside*.067,gain*.65);
       const int pb=world(.245,-.072,qside*(.073+flap),gain*.4);
       const int pc=world(.307,-.041,qside*.102,gain*.48);
-      triangle(pa,pb,pc,show?12:2);
+      const int color=show?12:2;
+      if(customStock)triangle<false,true>(pa,pb,pc,color|finInk);
+      else triangle(pa,pb,pc,color);
       const double ec=cat?.150:.085,eh=cat?.042:.016;
-      const double radius=cat?.046:.045;
-      double out=cat?.094:.068;
+      const double radius=customStock?(cat?.039:.038):cat?.046:.045;
+      double out=customStock?(cat?.095:.071):cat?.094:.068;
       int iris=world(ec,eh,qside*(out+.012),.08);
       int last1=0,last2=0;
       for(int j=0;j<=12;j++){
         const double sn=sin(tau*j/12),c=cos(tau*j/12);
-        int i=world(ec+radius*c,eh+radius*sn,qside*(out+.008*c),1.04*gain);
+        const double gleam=customStock?.80+.19*sn:1.04;
+        int i=world(ec+radius*c,eh+radius*sn,qside*(out+.008*c),gleam*gain);
         int mid=world(ec+radius*.585*c,eh+radius*.585*sn,qside*(out+.009+.006*c),.008);
         if(j){
           const int rim=show||congo?31:emperor?19:5;
@@ -227,9 +305,10 @@
         last1=i;last2=mid;
       }
       if(sideView>.31){
-        int a=world(ec-.023,eh+.027,qside*(out+.019),1);
-        int b=world(ec-.024,eh+.003,qside*(out+.020),1);
-        int c=world(ec,eh+.013,qside*(out+.021),1);
+        const double pin=customStock?.74:1.;
+        int a=world(ec-.023*pin,eh+.027*pin,qside*(out+.019),1);
+        int b=world(ec-.024*pin,eh+.003*pin,qside*(out+.020),1);
+        int c=world(ec,eh+.013*pin,qside*(out+.021),1);
         triangle(a,b,c,5);
       }
     }
@@ -237,7 +316,8 @@
   // Screen-space anchors are back-projected once. Every fin and scale is
   // transformed in the same camera as the free swimmers.
   void place(Fish&f,double x,double y,double z,double yaw,double tilt){
-    f.x=(x-.5)*ar*(eye-z)/eye;f.y=(centre-y)*(eye-z)/eye;f.z=z;
+    const double lens=customStock?exhibitEye:eye;
+    f.x=(x-.5)*ar*(lens-z)/lens;f.y=(centre-y)*(lens-z)/lens;f.z=z;
     f.yaw=yaw;f.tilt=tilt;
     f.ux=cos(yaw)*cos(tilt);f.uz=sin(yaw)*cos(tilt);f.uy=sin(tilt);
   }
@@ -302,6 +382,7 @@
       double yaw=atan2(.22*travel,dr);
       if(habitatID==garden&&i==3)y-=.019*sin(s);
       place(f,x,y,z,yaw,-.052-m*(.12+.135*f.nibble)+.034*sin(11.04*time+i)+.094*alarm);
+      bedShadow(f,spur);
       tetra(f);
       if(spur<.02&&m>.39&&f.nibble>.58){
         for(int k=0;k<5;k++){
@@ -323,21 +404,64 @@
      {.515,.766,.764},{.65,.526,.319},{.308,.214,.566},{.871,.697,.818},
      {.42,.326,.897},{.195,.138,.30},{.91,1.19,1.12},{.06,.876,1.39}
   };
+  void bedShadow(const Fish& f,double lift=0.){
+    if(f.type!=7&&f.type!=8&&f.type!=26)return;
+    const double lens=customStock?exhibitEye:eye;
+    const double mag=lens/(lens-f.z);
+    const double level=centre-f.y*mag;
+    // Light comes from above and to the right. As a cory rises the
+    // footprint stays on the gravel, spreads out and loses contrast.
+    const double away=customStock?.66*max(.0,.846-level):lift;
+    const double x=.5+((f.x-.10*f.L)*mag-.29*away)/ar;
+    const double y=level+.155*f.L*mag+away;
+    const double width=(f.L*mag*(.23+.27*abs(f.ux))+.27*away)/ar;
+    const double height=f.L*mag*(.053+.04*abs(f.uz))+.18*away;
+    const double approach=fade(.72,.866,y)*fade(.089,.0,away);
+    if(approach<.002)return;
+    for(int j=int(max(0,floor((y-height)*H)));j<min(H,(y+height)*H);j++) {
+      const double dy=sq(((j+.5)/H-y)/height);
+      for(int i=int(max(0,floor((x-width)*W)));i<min(W,(x+width)*W);i++) {
+        const int k=j*W+i;
+        if(waterDepth[k]<-.52 || waterDepth[k]>f.z+.024)continue;
+        const double edge=clip(1-dy-sq(((i+.5)/W-x)/width));
+        const double shade=1-.29*sq(edge)*approach;
+        for(int c=0;c<3;c++)rgb[3*k+c]*=shade;
+      }
+    }
+  }
   void schools(){
     for(int k=0;k<sub;k++)zz[k]=-6;
     for(int k=0;k<N;k++)occupied[k]=0;
+    if(customStock){
+      std::array<int,capacity> order;
+      for(int i=0;i<number;i++){
+        order[i]=i;
+        bedShadow(shoal[i]);
+      }
+      // A translucent fin encountered after the fish behind it can catch
+      // light across the other fish's flank. Solid parts use depth testing.
+      std::sort(order.begin(),order.begin()+number,[&](int a,int b){
+        return shoal[a].z==shoal[b].z?a<b:shoal[a].z<shoal[b].z;
+      });
+      for(int i=0;i<number;i++)tetra(shoal[order[i]]);
+      if(layout==7||reefRun(layout))studioFishInk<true>();
+      else studioFishInk();
+      return;
+    }
     for(int i=0;i<number;i++)tetra(shoal[i]);
-    if(habitatID!=creek) dance();
+    if(habitatID!=creek)dance();
     corydoras();
+    const auto water=waterLight(habitatID);
     for(int j=0;j<H;j++)for(int i=0,k=j*W;i<W;i++,k++){
       if(!occupied[k]) continue;
       const double b=waterDepth[k]; const int a=i*MX+j*MY*wx;
-      double n=0,R=0,G=0,B=0,eyes=0,fins=0,blue=0,red=0,dark=0,glint=0,fan=0;
+      double n=0,R=0,G=0,B=0,eyes=0,fins=0,blue=0,red=0,dark=0,glint=0,fan=0,depth=0;
       for(int r=0;r<MY;r++){
         int start=a+r*wx;
         for(int m=start;m<start+MX;m++){
           if(zz[m]<=b)continue;
-          const double v=lum[m];int id=mat[m];const auto &sw=inks[id];
+          const double v=lum[m];int id=mat[m];const auto* sw=studioInk(id);
+          depth+=zz[m];
           n++;
           if(id==4){
             const double z=glimmer[m]/255.;
@@ -354,6 +478,11 @@
       if(!n)continue;
       double coverage=clip(n/(MX*MY)*1.19);
       R/=n;G/=n;B/=n;
+      if(optics && !eyes){
+        const double beam=RiverLight::scale(optics->shafts.at((i+.5)/W,(j+.5)/H));
+        const double facing=.974+.21*beam;
+        R*=facing;G*=facing;B*=facing;
+      }
       if(fins>=.58*n)coverage*=.72;
       if(blue>0&&blue>=red&&!eyes){
         const double a=clip(blue/n*1.78);
@@ -362,6 +491,8 @@
       }else if(red>0&&!eyes){
         R=max(R,.87*(R+.14)*clip(red/n*1.48));G*=.84;B*=.87;
       }
+      const auto ink=throughWater({R,G,B},water,.33*waterPath(depth/n));
+      R=ink.red;G=ink.green;B=ink.blue;
       const int p=3*k;
       rgb[p]=mix(rgb[p],R*1.07,coverage);rgb[p+1]=mix(rgb[p+1],G*1.07,coverage);rgb[p+2]=mix(rgb[p+2],B*1.07,coverage);
       double r=grain[k];

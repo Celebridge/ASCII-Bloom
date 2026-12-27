@@ -97,8 +97,11 @@ private struct Catalog: Encodable {
                 sceneName = "Arowana"
                 description = isChinese ? "独自在裸缸中游弋" : "A solitary swimmer in a bare tank"
             case "haoliang":
-                sceneName = "Haoliang / Penguin Tetras"
+                sceneName = "Haoliang / Blackline Tail Tetras"
                 description = isChinese ? "黑尾大勾成群游弋" : "The original aquarium study"
+            case "studio":
+                sceneName = "My Aquarium"
+                description = isChinese ? "在 ASCII Bloom 应用中布置鱼缸" : "Arrange your tank in the ASCII Bloom app"
             default:
                 sceneName = scene.capitalized
                 description = isChinese ? "固定字符网格 · 灰阶" : "Grayscale · Fixed ASCII grid"

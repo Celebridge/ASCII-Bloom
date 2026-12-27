@@ -6,7 +6,7 @@
 #include <cstring>
 #include <cstdio>
 int main(){
-    static_assert(std::size(catalog)==12);
+    static_assert(std::size(catalog)==13);
     for(auto item:catalog)assert(item.period==scenePeriod(item.mode));
     for(unsigned bits=0;bits<1024;bits++){
         Density legacy{bits};
@@ -14,10 +14,10 @@ int main(){
         legacy.set(Mode::Dragons,3);legacy.set(Mode::Crane,0);
         assert((legacy.bits&1023)==bits);
     }
-    for(int i:{-1,0,1,14,100})assert(restoredMode(i)==Mode::BlackHole);
+    for(int i:{-1,0,1,15,100})assert(restoredMode(i)==Mode::BlackHole);
     for(unsigned bits=0;bits<(1u<<14);bits++){
         Density legacy{bits};
-        for(auto mode:{Mode::Amber,Mode::Creek,Mode::Garden,Mode::Arowana,Mode::Haoliang}){
+        for(auto mode:{Mode::Amber,Mode::Creek,Mode::Garden,Mode::Arowana,Mode::Haoliang,Mode::Studio}){
             assert(legacy.get(mode)==1);
             legacy.set(mode,3);
         }
@@ -30,8 +30,30 @@ int main(){
         }
     }
     Density defaults;
+    for(int fine=0;fine<=5;fine++){
+        auto d=defaults;
+        d.set(Mode::Studio,fine);
+        assert(Density{d.bits}.get(Mode::Studio)==fine);
+        for(const auto& entry:catalog)if(entry.mode!=Mode::Studio){
+            assert(defaults.get(entry.mode)==d.get(entry.mode));
+            d.set(entry.mode,3);
+            assert(d.get(Mode::Studio)==fine);
+        }
+        assert(Density::aquariumColumns(fine)==432+fine*144);
+        d.set(Mode::Studio,2);
+        assert(!(d.bits&Density::portraitBit)&&d.get(Mode::Studio)==2);
+    }
     assert(defaults.inkColumns()==864);
-    for(auto spec:catalog)for(int level=0;level<4;level++){
+    Density full;
+    for(auto spec:catalog)if(isAquarium(spec.mode))full.set(spec.mode,5);
+    assert((full.bits&0xfc000000u)==0xfc000000u);
+    for(auto spec:catalog)if(isAquarium(spec.mode)){
+        assert(full.get(spec.mode)==5);
+        auto lower=full;lower.set(spec.mode,3);
+        for(auto other:catalog)if(isAquarium(other.mode))
+            assert(lower.get(other.mode)==(spec.mode==other.mode?3:5));
+    }
+    for(auto spec:catalog)for(int level=0;level<(isAquarium(spec.mode)?6:4);level++){
         Density prefs=defaults;
         prefs.set(spec.mode,level);
         Density loaded{prefs.bits};

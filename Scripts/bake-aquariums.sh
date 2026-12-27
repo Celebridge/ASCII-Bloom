@@ -2,11 +2,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+./Scripts/bake-sunlit.sh
 dir=build/Aquariums
 stamp="$dir/route-4.lzfse"
-if [[ -s "$stamp" && $(find "$dir" -type f -name '*.lzfse' | wc -l) -eq 32 ]]; then
+if [[ -s "$stamp" && $(find "$dir" -type f -name '*.lzfse' | wc -l) -eq 126 &&
+      -s "$dir/course-8.lzfse" && -s "$dir/course-20.lzfse" && -s "$dir/course-21.lzfse" &&
+      -s "$dir/plants-2.lzfse" && -s "$dir/plants-7.lzfse" && -s "$dir/plants-11.lzfse" ]]; then
     dirty=0
-    for file in "$0" Scripts/BakeAquariums.mm Assets/Aquarium/*.js Source/{Mode.h,Density.hpp} Source/Aquarium/{Aquatic.hpp,Tank.hpp,Track.hpp,Swimming.inc,Shoal.inc}; do
+    for file in "$0" Scripts/BakeAquariums.mm Scripts/BakeReef.hpp Scripts/ReefHandoff.hpp Assets/Aquarium/*.js Assets/Aquarium/Cape/* Source/{Mode.h,Density.hpp} Source/Aquarium/{Aquatic.hpp,Tank.hpp,Plants.hpp,Track.hpp,ReefSpace.hpp,Swimming.inc,Shoal.inc}; do
         if [[ "$file" -nt "$stamp" ]]; then dirty=1; break; fi
     done
     if [[ "$dirty" == 0 ]]; then exit 0; fi

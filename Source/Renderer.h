@@ -1,6 +1,7 @@
 #import <MetalKit/MetalKit.h>
 #include "Mode.h"
 #include "AquaOptions.hpp"
+#include "Aquarium/Library.hpp"
 #include "InkSession.hpp"
 #include "Ninth.hpp"
 #include "Sunrise.hpp"
@@ -10,6 +11,7 @@
 - (BOOL)renderTo:(id<MTLTexture>)target drawable:(id<CAMetalDrawable>)drawable
             time:(float)time mode:(Mode)mode brightness:(float)brightness;
 @property(nonatomic,assign) AquaOptions aquarium;
+@property(nonatomic,assign) aquarium::Plan studioPlan;
 @property(nonatomic,assign) AquaCue aquariumCue;
 // A float cannot represent every tick after long uptimes. When unset,
 // the renderer uses the ordinary seconds argument (e.g. still exports).

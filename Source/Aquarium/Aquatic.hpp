@@ -7,6 +7,7 @@ using std::abs;
 constexpr int MX=2, MY=3;
 constexpr int rowsFor(int w){return (w*35+50)/100;}
 constexpr double ar=16./9.,eye=1.62,centre=.451,pi=3.141592653589793,tau=2*pi;
+constexpr double exhibitEye=1.30;
 struct V{double v[3]; double& operator[](int i){return v[i];} double operator[](int i)const{return v[i];}};
 static inline double min(double a,double b){return a<b?a:b;}
 static inline double max(double a,double b){return a>b?a:b;}

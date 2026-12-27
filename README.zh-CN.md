@@ -1,26 +1,40 @@
 <p align="center"><img src="Preview/Icon.png" width="100" alt="ASCII Bloom 像素黑洞"></p>
 <h1 align="center">ASCII Bloom</h1>
-<p align="center">十二幅 Mac 桌面与锁屏动态墙纸。鱼穿过水草，光掠过纸翼，字符留在原地。</p>
+<p align="center">Mac 桌面与锁屏动态墙纸。鱼穿过水草，光掠过纸翼，字符留在原地。</p>
 <p align="center">
-  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/latest"><strong>下载 Apple 芯片版</strong></a> ·
+  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg"><strong>下载 v1.15.1 · Apple 芯片版</strong></a> ·
   <a href="README.md">English</a> ·
   <a href="#从源码编译">从源码编译</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-## 五座水族箱
+[![蓝水岬的银色鱼群、林泉的绣球斗鱼和珊瑚水道的黄蓝背梅鲷](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
+
+## 我的鱼缸
+
+**[75 秒看完 17 处造景](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)** · [开始布置](Docs/Aquariums.md) · [鱼种与游姿观察手册](Docs/AquariumFieldGuide.md)
+
+从控制台左侧打开「我的鱼缸」，先选「近海 → 蓝水岬」。看银色的大眼鲹绕过金色海扇，在石拱上方重新聚拢。换到「珊瑚水道」，顺着一排亮黄的尾巴看鱼群怎样转弯。
+
+造景分为溪流、草泽、黑水、近海和展缸。49 个鱼虾选项包含不同花色和鳍型，右侧的「居民」只列出适合当前环境的选择。每座缸分别保存草稿，点「用作桌面」才会更换墙纸。点「返回」、按 Esc 或 ⌘[ 可回到控制台。
+
+![在林泉的居民栏选择绣球斗鱼，调节字符密度、构图和灯光](Preview/Studio-zh.jpg)
+
+想看斗鱼，在「林泉」的「居民」里选「斗鱼」。八种斗鱼可以逐一试，构图可拉到近景，灯光可选柔光、射灯或晴天。旧缸、青谷、黑水林、晴汀和林泉会为独游斗鱼和混养鱼虾各存一份草稿，切回来时原来的鱼群还在。
+
+## 五座预设水族箱
 
 ![五座 ASCII 水族箱，分别为旧缸、浅溪、青谷、裸缸·龙鱼和濠梁·黑尾大勾](Preview/Aquariums.jpg)
 
 - **旧缸**　琥珀色的光落在陶拱上，鱼从阔叶间游过。
 - **浅溪**　水流穿过卵石之间的缝隙，鱼群掉头迎流。
 - **青谷**　两侧草坡露出树根，鱼群穿过中间的水道。
-- **裸缸·龙鱼**　深蓝灰的玻璃衬出龙鱼的鳞光和游姿。可以选择红龙、金龙或银龙。
+- **裸缸·龙鱼**　深蓝灰的玻璃衬出龙鱼的鳞光和游姿。可以选择红龙、金龙或银龙。龙鱼自行巡游，不跟随鼠标。
 - **濠梁·黑尾大勾**　鱼群从沉木旁游过，斜照下的鱼身泛起银光，转身时露出深色尾纹。
 
-旧缸、浅溪和青谷都可以切换到虾的近景。旧缸和青谷可以让鱼展鳍，浅溪可以让水流加急。每座缸都可以轻敲缸壁，看看鱼的反应。
+旧缸、浅溪和青谷都可以切换到虾的近景。旧缸和青谷可以让鱼展鳍，浅溪可以让水流加急。在群游缸里轻敲缸壁，鱼群会散开再聚拢。龙鱼和独游斗鱼不受打扰。
 
-[下载五座水族箱的 1080p 动态预览](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.10.0/Aquariums-1080p.mp4) · [创作与参考来源](ARTWORKS.md#five-aquariums--五座水族箱) · [操作与渲染](Docs/Aquariums.md)
+[观看五座预设缸的初版预览（v1.10.0）](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.10.0/Aquariums-1080p.mp4) · [创作与参考来源](ARTWORKS.md#five-aquariums--五座水族箱) · [操作与渲染](Docs/Aquariums.md)
 
 ## 固定字符网格
 
@@ -36,13 +50,19 @@
 
 ## 安装与启用
 
-**v1.10.0（构建 27）**安装包适用于 **Apple 芯片 Mac**。原生扩展依赖 macOS 私有接口，支持目标为 macOS 26 及以上，尚未在 macOS 26 上验证。此前的黑洞、《神奈川冲浪里》和《星月夜》已在 **macOS 27.2.1** 和单台 5K 显示器上实测过桌面播放。黑洞和《星月夜》实测过锁屏与解锁，黑洞还测试了熄屏唤醒。十二幅作品均已在 macOS 27.3 上通过原生扩展快照测试，《濠梁》也已在 5K 桌面上通过系统扩展播放。五座水族箱尚未实测真人锁屏和解锁。系统更新可能影响兼容性。
+**[下载 Apple 芯片版 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg)** · [SHA-256 校验文件](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.sha256) · [更新说明](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.15.1)
 
-1. 从 [Releases](https://github.com/Celebridge/ASCII-Bloom/releases/latest) 下载 arm64 版 DMG，打开后把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
+**v1.15.1（构建 36）** 适用于 Apple 芯片 Mac。桌面应用的最低系统版本为 macOS 13。实验性墙纸扩展依赖 macOS 私有接口，面向 macOS 26 及以上版本，尚未在 macOS 26 上实测。
+
+1. 打开磁盘映像，把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
 2. 从「应用程序」打开应用，桌面即可播放。点 Dock 图标重新打开控制窗口，也可以点菜单栏中的小黑洞。
-3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」选择十二幅作品中的一幅。再点「屏幕保护程序 → 自定义」，选择同一场景。使用期间请把应用留在「应用程序」中。
+3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」从 13 个入口中选一个。再点「屏幕保护程序 → 自定义」，选择同一场景。使用期间请把应用留在「应用程序」中。
 
-**关于签名**　当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
+要在锁屏继续欣赏自选缸，请在这两处都选「我的鱼缸」。其余 12 个入口对应五座预设缸和七幅作品。
+
+13 个入口都在 macOS 27.3 上通过了系统扩展快照测试。《濠梁》也已在 5K 桌面上通过系统扩展播放。水族馆的锁屏与解锁采用模拟测试，早期版本的黑洞和《星月夜》曾在单台显示器上实测锁屏与解锁。
+
+当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 
 ## 第九盏灯
 
@@ -50,7 +70,7 @@
 
 在 16:9 屏幕上，四档密度都可看到这段飞行。
 
-## 另外七幅作品
+## 作品
 
 | [九龙图](Docs/Paper.md#九龙图) | [纸鹤](Docs/Paper.md#纸鹤) |
 | --- | --- |
@@ -80,8 +100,8 @@
 
 ## 控制窗口
 
-- 五座水族箱在 16:9 屏幕上可选 432、576、720 或 864 列，默认 576 列。黑洞、《中秋帖》《九龙图》和《纸鹤》也按列数选择密度。《星月夜》《神奈川冲浪里》和《日出·印象》提供「疏、标准、密、极密」四档。
-- 「鼠标引鱼」仅在桌面模式可用，默认关闭。启用后，指针坐标仅在本机使用。
+- 所有水族箱都可选 432、576、720、864、1008 或 1152 列。预设缸默认 576 列，独游斗鱼默认 864 列。黑洞、《中秋帖》《九龙图》和《纸鹤》也按列数选择密度。《星月夜》《神奈川冲浪里》和《日出·印象》提供「疏、标准、密、极密」四档。
+- 桌面的「鼠标引鱼」默认关闭。群游缸可在布置页直接引鱼。龙鱼和独游斗鱼不响应鼠标。启用后，指针坐标仅在本机使用。
 - 控制窗口可以切换场景、调整速度和亮度、暂停播放。登录启动默认不主动开启，由你决定。
 - 关闭窗口后应用继续运行。退出应用会移除它绘制的桌面窗口，已在系统设置中选定的墙纸仍可以由系统继续播放。
 - 动画在本机生成，无需账号、联网服务、摄像头、录屏或键盘监听。应用只读检查系统墙纸选择，避免重复绘制。

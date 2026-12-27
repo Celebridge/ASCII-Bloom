@@ -28,46 +28,42 @@
       }
     }
   }
-  void streambed(const River<W>& river,const float *noise,float* light,uint8_t* kind){
+  void streambed(const River<W>& river,float* light,uint8_t* kind){
     const double t=time;
-    double rays[2*W+8],surface[W],sand[W];
-    for(int i=0;i<W;i++){
-      const double x=(i+.5)/W;
-      surface[i]=.25+.75*exp(-sq((x-.504)*3.5));sand[i]=exp(-sq((x-.54)*4));
-    }
-    for(int k=0;k<2*W+8;k++){
-      const double a=double(k)/W;
-      double p=a+.010*sin(27*a-.42*t)+.006*sin(49*a+.74*t);
-      const double beams=.52+.30*sin(44*p+sin(.51*t))+.13*sin(113*p-.78*t)+.083*cos(244*p+1.2*t);
-      rays[k]=max(0,beams)*(.219*exp(-sq((a-.52)*4.82))+.123*exp(-sq((a-.75)*7))+.077*exp(-sq((a-.263)*12)));
-    }
+    lightBox.ensure(3,W,H);
+    std::array<RiverLight::Column,W> columns;
+    for(int i=0;i<W;i++)columns[i]=optics->column((i+.5)/W);
     for(int j=0;j<H;j++){
-      const double y=(j+.5)/H,fall=exp(-2.70*y),roof=fade(.168,.004,y);
-      const double caustic=1/max(.008,y+.0085),toward=.56*t;
+      const double y=(j+.5)/H,fall=exp(-2.26*max(.0,y-.08));
+      const double penetration=fade(.001,.135,y);
+      RiverLight::Field::Scanline shafts,glass;
+      optics->shafts.row(shafts,y);optics->glass.row(glass,y);
+      const double causticGain=.109*fade(.108,.209,y);
       for(int i=0,k=j*W;i<W;i++,k++){
         const double x=(i+.5)/W;
-        auto& a=river.cells[k];
+        const auto& a=river.cells[k];
+        const double rough=a.rough/127.,g=a.grain2/127.;
+        const float u=clip(x+.0024*rough)*(RiverLight::cols-1);
         double l=a.bed/65535.;
-        const double rough=a.rough/127.,grain2=a.grain2/127.;
-        const int streak=std::min<int>(a.streak,2*W);
         kind[k]=a.shade;symbol[k]=a.mark;waterDepth[k]=a.depth/3000.f;
-        if(a.shade==0){
-          l+=rays[streak]*fall*(1.42+.31*grain2);
-          if(roof>0){
-            const double u=x+.009*rough;
-            const double ripple=2.6*caustic+2.2*sin(28*u+8*y+toward)+1.87*sin(14*u-1.21*t)+rough*3.5;
-            const double spark=sin(101*u+.38*caustic+.98*t)+.58*cos(189*u-2.1*t+caustic*.18);
-            const double vein=clip(1-abs(.99*sin(ripple+toward+spark)+.6*grain2)*1.8);
-            l+=roof*(.050+(.49+.14*sin(t+17*u))*(.66+.42*grain[k]+.21*spark)*vein*vein)
-              *surface[i];
-            symbol[k]=code(vein>.77?(spark>0?'~':'='):'-');
+        if(!a.shade){
+          const double beam=RiverLight::scale(shafts.at(u));
+          const double caustic=RiverLight::scale(glass.at(u));
+          l+=fall*(.391*beam*(.96+.12*g)*penetration+causticGain*caustic);
+          if(y<.19){
+            const auto face=optics->visible(columns[i],y,rough,grain[k]);
+            l+=face.light;
+            if(grainAt(k+91873)<face.reflection)
+                symbol[k]=code(face.crest>.34?'=':face.crest>.10?'~':'-');
           }
-        } else if(a.shade==1){
-          const double v=x*16+noise[k&65535]*.032;
-          const double lens=sin(154*y+7*sin(.35*t+v*.87)+grain2*4+2*t)+.59*sin(227*y+v*3.16-.94*t+4*rough);
-          l+=.132*fade(.3,.1,abs(lens))*(.43+grain[k])*(1-fade(.864,.987,y))*sand[i];
-        } else l*=.93+1.64*rays[streak];
-        light[k]=l;
+        }else if(a.shade==1){
+          const double d=clip((waterDepth[k]+.66)/1.23);
+          const double focus=optics->floor.at(x,clip(d+.015*rough));
+          l+=.135*clip(focus,0,1.8)*(.48+.76*grain[k])*fade(.99,.52,d);
+        }else{
+          l*=.936+.46*RiverLight::scale(shafts.at(u));
+        }
+        light[k]=lightBox.silver(k,l,a.shade,grain[k]);
       }
     }
     eelgrass(river.bank,light,kind);
@@ -76,7 +72,7 @@
       double y=fract(m.y-t*(.006+.012*m.z)+.008*sin(.8*t+m.phase));
       int k=stdClamp(int(y*H),0,H-1)*W+stdClamp(int(x*W),0,W-1);
       if(waterDepth[k]<m.z-.68){
-        light[k]+=(.046+.12*m.g*m.g)*(.47+.31*sin(t*2+m.phase)+.45*m.z)*fade(.004,.09,y)*fade(.92,.74,y);
+        light[k]+=(.046+.12*m.g*m.g)*(.38+.82*optics->shafts.at(x,y)+.45*m.z)*fade(.004,.09,y)*fade(.92,.74,y);
         symbol[k]=m.g>.86?code('+'):dot;kind[k]=5;
       }
     }
@@ -92,20 +88,24 @@
     }
   }
   void shoalShadows(float* light,const uint8_t* kind){
+    std::array<double,W> horizontal;
     for(int n=0;n<number;n++){
       const auto& f=shoal[n];
       const double height=.41+f.y;
-      const double x=(.5+(f.x-.155*height+.022*sin(time+13*f.z))/ar)*W,y=(.91+f.z*.142)*H;
+      const double x=(.5+(f.x-.46*height)/ar)*W,y=(.91+f.z*.142-.057*height)*H;
       const double span=(.62*abs(f.ux)*f.L+.041+.13*height)*W/ar;
       const double tall=(.015+.037*height+.010*abs(f.uz))*H;
-      for(int j=int(max(0,floor(y-tall)));j<min(H,y+tall);j++){
-        if(j<.71*H)continue;
+      const int first=int(max(0,floor(x-span))),last=int(ceil(min(W,x+span)));
+      if(first>=last)continue;
+      const double opacity=clip(1.26-height);
+      // All rows of this elliptical shadow share the same column offsets.
+      for(int i=first;i<last;i++)horizontal[i]=sq((i-x)/span);
+      for(int j=int(max(ceil(.71*H),floor(y-tall)));j<min(H,y+tall);j++){
         const double v=sq((j-y)/tall);
-        for(int i=int(max(0,floor(x-span)));i<min(W,x+span);i++){
-          const int k=j*W+i;
+        for(int i=first,k=j*W+first;i<last;i++,k++){
           if(kind[k]!=1)continue;
-          const double amount=1-v-sq((i-x)/span);
-          if(amount>0)light[k]*=1-.21*sq(amount)*clip(1.26-height);
+          const double amount=1-v-horizontal[i];
+          if(amount>0)light[k]*=1-.21*sq(amount)*opacity;
         }
       }
     }
@@ -159,11 +159,24 @@
       light[k]=mix(light[k],bright,clip(cov*1.12));
     }
   }
-  const uint8_t* haoliangFrame(const River<W>& river,const float* noise,uint8_t* kind){
+  // Interpolate a small transfer curve instead of applying pow to
+  // every cell. Use the exact curve near the singular slope at black.
+  static double inkCurve(double value){
+    static const auto lut=[]{
+      std::array<float,4097> result;
+      for(int i=0;i<=4096;i++)result[i]=std::pow(i/4096.,.66);
+      return result;
+    }();
+    double t=value*4096.;
+    if(t<8)return std::pow(value,.66);
+    int i=std::min(4095,int(t));
+    return mix(lut[i],lut[i+1],t-i);
+  }
+  const uint8_t* haoliangFrame(const River<W>& river,uint8_t* kind){
     // Reuse the red-channel work area for luminance. The metal stage
     // interprets each cell as glyph, low ink, high ink and palette index.
     auto *light=rgb;
-    streambed(river,noise,light,kind);shoalShadows(light,kind);silverFlock(light,kind);
+    streambed(river,light,kind);shoalShadows(light,kind);silverFlock(light,kind);
     static constexpr char alphabet[]="  ..,,::;-~=+!irltvuxzcn0oXK8N%MW#@";
     static constexpr char fleck[]=" ..:-=+/|vtrncouxaoX8$NW%#@";
     for(int k=0,p=0;k<N;k++,p+=4){
@@ -171,7 +184,7 @@
       const char *c=m==0?alphabet:fleck;
       const int last=m==0?int(sizeof(alphabet)-2):int(sizeof(fleck)-2);
       int id=symbol[k];
-      if(!id)id=code(c[stdClamp(int(floor(last*pow(v,.66)+2.3*r-1.1)),1,last)]);
+
       double low,high;int col;
       if(m==0){
         low=.75*v;high=min(.88,1.94*v+.026*r);col=0;
@@ -185,6 +198,7 @@
         low=v*(.73+.12*r);high=clip(.112+1.31*v+.081*r);col=m==7?4:1;
         if(m==7&&v>.76)id=code(r>.48?'=':'M');
       }
+      if(!id)id=code(c[stdClamp(int(last*inkCurve(v)+2.3*r-1.1),1,last)]);
       cells[p]=id;cells[p+1]=channel(low);cells[p+2]=channel(high);cells[p+3]=col;
     }
     return cells;

@@ -21,5 +21,6 @@ inline constexpr SceneSpec catalog[]={
     {Mode::Creek,"creek","浅溪","Creek",0},
     {Mode::Garden,"garden","青谷","Garden",0},
     {Mode::Arowana,"arowana","裸缸·龙鱼","Arowana",0},
-    {Mode::Haoliang,"haoliang","濠梁·黑尾大勾","Haoliang",0}
+    {Mode::Haoliang,"haoliang","濠梁·黑尾大勾","Haoliang",0},
+    {Mode::Studio,"studio","我的鱼缸","Studio",0}
 };

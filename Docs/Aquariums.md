@@ -1,10 +1,54 @@
-# Five aquariums · 五座水族箱
+# Aquarium · 水族馆
+
+在控制台左侧的「水族馆」下点「我的鱼缸」，或用应用菜单里的「打开水族馆…」。布置页会在同一个窗口打开。点左上角的「返回」、按 Esc 或 ⌘[ 都能回到原先的控制台。新用户从珊瑚潟湖开始，当前桌面会继续播放。可以先把鱼缸清空，单独欣赏造景。
+
+## 布置第一座缸
+
+1. 在「生境」中选溪流、草泽、黑水、近海或展缸，再点场景卡。标题下方显示水体、水流与温度，右侧「居民」只列出适合这里的鱼虾。
+2. 按「＋」放鱼。群游鱼第一次会放一小群，之后每次一只。把指针停在按钮上能看到将加入的数量或限制原因。龙鱼单独住在澄镜，选另一条会直接替换。
+3. 在预览里慢慢移动指针，或轻敲水面。按「−」移出一只。「撤销」可回到上一组搭配。「推荐组合」恢复这座缸的起始搭配。更多菜单可以清空、恢复上次应用的鱼缸。
+4. 每座缸各存一份本机草稿，包含鱼虾搭配和字符密度。桌面暂停时，可以只播放布置页的预览。点「用作桌面」才会将当前方案交给播放器。系统墙纸和屏幕保护程序的选择保持不变。要让自选鱼缸也出现在锁屏里，在系统设置的两处都选择「我的鱼缸」。
+
+17 处造景里有 5 处海景。49 个鱼虾条目包含花色与鳍型。淡海水、水温、水流、栖息处和剩余游动空间都会影响放鱼。规则为虚拟画面设计，请勿用来决定现实养殖条件。见[水族馆观察手册](AquariumFieldGuide.md)。
+
+| 新造景 | 水体与居民 | 观察点 |
+| --- | --- | --- |
+| 晴汀 | 淡水、斗鱼 | 午后的水纹沿着卵石和浅沙收拢，在空旷的水底散开。 |
+| 林泉 | 淡水、斗鱼 | 左侧的苦草接近水面，阳光从长叶和右侧的阔叶之间穿过。 |
+| 月白 | 斗鱼 | 青瓷月洞与河石留出一片清水。 |
+| 朱漆 | 斗鱼 | 光掠过漆屏上的金线，水底有细碎的倒影。 |
+| 玻璃花房 | 斗鱼 | 透过黄铜拱架的玻璃看后面的水草。 |
+| 石原 | 淡水 | 顺着两道交错的草坡找沙谷拐弯的地方。 |
+| 黑水林 | 淡水 | 红鼻鱼从树根后穿过，浮叶下透进琥珀色水光。 |
+| 珊瑚潟湖 | 海水 | 片状珊瑚下有一条通道，小丑鱼围着海葵折返。 |
+| 外礁坡 | 海水 | 海扇从突出的岩架上长出来，鱼会绕过岩檐。 |
+| 海草湾 | 海水 | 近处的短草、中景的长叶和后坡一起标出水流方向。 |
+| 蓝水岬 | 海水 | 48 尾大眼鲹在石拱前折返。看同一簇金色海扇，有些鱼从枝后显出来，有些会挡住近处的枝条。 |
+| 珊瑚水道 | 海水 | 36 尾黄蓝背梅鲷掠过白砂。看珊瑚台下方的暗面、分叉的基座和落在石上的阴影。 |
+
+这两种海鱼也可放进外礁坡。三处水域都有供鱼群折返的开阔泳道。海水居民不能放进淡水，淡水居民也不会出现在海缸里。
+
+## 在海扇旁看鱼
+
+在「近海」选「蓝水岬」，点「推荐组合」。把鼠标慢慢移向右侧的金色海扇。近处的鱼会盖住枝条，远处的鱼从枝缝中经过。同一深度的鱼会在鼻尖碰到枝条前放慢、侧转，再跟上鱼群。可以先用 864 列观察轮廓，再切到 1152 列看小枝和珊瑚孔。两档使用同一条游动轨迹。
+
+《蓝水岬》的石拱、海扇、盘状珊瑚和管海绵由程序构形。《外礁坡》和《珊瑚潟湖》可以看到珊瑚盘缘、弯曲的海扇和支撑它们的石台。《珊瑚水道》保留中间的浅砂，两侧珊瑚有高低错落的冠面和基座。海草湾沿用原有植床。
+
+## 看斗鱼
+
+在「居民」中选「斗鱼」后，点鱼卡可以直接换鱼。月白、朱漆和玻璃花房会直接显示鱼卡。每缸只留一尾，也可以移出它单看水景。八尾包括蝶翼半月、绣球、紫罗兰大耳、星点锦鲤将军、叉尾国斗、圆尾国斗、青铜狮王与朱砂半月。「绣球」在这里取意于玫瑰尾的层叠鳍褶。
+
+构图的原比例、标准、近景三档对应侧身目标宽度约为屏宽的 9.5%、20% 和 24.5%。转身或游远时会自然变窄。灯光可选柔光、射灯和晴天。独游斗鱼默认 864 列。鱼种、灯光、构图和密度随每缸的本机草稿一起保留。
+
+旧缸、青谷、黑水林、晴汀和林泉各有一张场景卡。「鱼虾」与「斗鱼」各自保存一份草稿，来回切换会带回原有居民和密度。原有的 A1、A2 草稿可以直接打开。蓝水岬、珊瑚水道和放入新群游鱼的外礁坡使用 A3。主程序和系统扩展都要更新才能识别新方案。每个字符的位置固定，水面波动改变光的折射和水下光束，照到沙砾上的光线会聚成亮纹。尾鳍、背鳍和臀鳍共用尾柄的朝向，远端各自随水弯曲。
+
+## 五座预设水族箱
 
 [![濠梁、裸缸、旧缸、浅溪与青谷](../Preview/Aquariums.jpg)](../Preview/Aquariums.jpg)
 
-A school of 72 penguin tetras shares a current in **Haoliang**. Each fish uses the positions and velocities of its neighbours to turn, separate and regroup. In **Arowana**, pause and switch between Super Red, Crossback Gold and Silver to see how the markings and fin shapes differ in the same pose. A faint reflection follows the fish across the bare glass floor.
+A school of 72 blackline tail tetras shares a current in **Haoliang**. Each fish uses the positions and velocities of its neighbours to turn, separate and regroup. In **Arowana**, pause and switch between Super Red, Crossback Gold and Silver to see how the markings and fin shapes differ in the same pose. A faint reflection follows the fish across the bare glass floor.
 
-**Amber** and **Green Valley** have a pair of blue-eyes that flare their fins. **Shallow Stream** lets you strengthen the current. These three tanks also have a shrimp close-up. All five respond to a tap in the controls. Optional pointer guidance is off by default and only runs on an active, unlocked desktop. The preview, screen saver and Lock Screen do not sample the pointer.
+**Amber** and **Green Valley** have a pair of blue-eyes that flare their fins. **Shallow Stream** lets you strengthen the current. These three tanks also have a shrimp close-up. Four presets respond to a tap in the controls. The arowana keeps its own pace in both Arowana and Still Glass, with no reaction to a tap or a moving pointer. Optional pointer guidance is off by default and only runs on an active, unlocked desktop. The editor responds to the pointer inside its own preview. The macOS picker, screen saver and Lock Screen ignore pointer input.
 
 ## 场景与操作
 
@@ -16,14 +60,28 @@ A school of 72 penguin tetras shares a current in **Haoliang**. Each fish uses t
 | 12 | 裸缸·龙鱼 | 每次只养一条。暂停后切换品种，鱼会保持在同一处。 |
 | 13 | 濠梁·黑尾大勾 | 72 条鱼各自转向。黑纹在尾柄处折向上叶，转身时会随鱼体一起变窄。 |
 
-应用控制窗口和菜单栏都有「水族缸」。五座缸都能轻敲缸壁。桌面上的「鼠标引鱼」默认关闭，开启后慢移指针会吸引附近的鱼，快速划过会让它们散开。坐标只用于当前显示器的动画，不写入偏好，也不通过播放通知发送。需要锁屏时继续欣赏同一座缸，请在系统墙纸和自定义屏幕保护程序里分别选它。
+应用控制窗口和菜单栏都有「水族馆」。裸缸·龙鱼、澄镜和八种斗鱼独游布置不响应指针，其他缸都可以轻敲缸壁。龙鱼独自巡游，移动鼠标、快速划过和敲击都不会改变它的动作。切回其他缸时沿用已有的鼠标引鱼偏好。桌面上的「鼠标引鱼」默认关闭，开启后慢移指针会吸引附近的鱼，快速划过会让它们散开。坐标只用于当前显示器的动画，不写入偏好，也不通过播放通知发送。需要锁屏时继续欣赏同一座缸，请在系统墙纸和自定义屏幕保护程序里分别选它。
 
 ## 渲染和时间
 
-- 每座缸单独保存密度。432、576、720、864 列分别对应 151、202、252、302 行。标准档是 576 列。鱼体先投影到每格 2 × 3 个采样点，再由固定位置上的字符、颜色和亮度表现运动。黑尾大勾使用双墨色和五种色调。
-- 构建时，系统 JavaScriptCore 运行 [造景程序](../Assets/Aquarium/land.js)。主程序和扩展读取按密度压缩的场景数据，运行时只解码当前视图。场景中没有视频、相机或网络输入。
-- 群游按每秒 60 步演算。构建时每 3 秒保存一次运动状态，渲染器按需恢复后再推演零头。鱼群的基础路径长 12 分钟，交界处用 12 秒融合姿态。光影、摆鳍和水草沿连续时间推进，敲击、展鳍与鼠标会临时影响鱼群。龙鱼按弧长直接求姿势。
+- 五座预设和「我的鱼缸」各自保存密度。布置页的 22 份草稿也可分别试用不同密度。点「用作桌面」时才把该缸的密度同步给「我的鱼缸」。432、576、720、864、1008、1152 列分别对应 151、202、252、302、353、403 行。普通缸的标准档是 576 列。鱼体先投影到每格 2 × 3 个采样点，再由固定位置上的字符、颜色和亮度表现运动。黑尾大勾使用双墨色和五种色调。
+- 构建时，系统 JavaScriptCore 运行[原有造景程序](../Assets/Aquarium/land.js)，[水草与展缸](../Assets/Aquarium/Sunlit)由 C++ 离线绘制。主程序和扩展读取按密度压缩的场景数据，运行时只解码当前视图。场景中没有视频、相机或网络输入。
+- 预设缸的群游按每秒 60 步演算。构建时每 3 秒保存一次运动状态，渲染器按需恢复后再推演零头。鱼群的基础路径长 12 分钟，交界处用 12 秒融合姿态。光影、摆鳍和水草沿连续时间推进，敲击、展鳍与鼠标会临时影响鱼群。龙鱼按弧长直接求姿势。
 - 播放采用双精度时间。0.5×、1× 和 1.5× 都以每秒 24 帧显示，系统设置的缩略预览另行限频。静态快照、锁屏和唤醒不等待长时间模拟。换景会释放上一缸的几何缓冲区。
+
+- 自选缸按照品种和个体序号安排平时的泳道。慢移引鱼，快划或点按会使附近的鱼转向、加速、滑行，最后顺着弧线回到鱼群。运动按每秒 60 步计算，转身速度受限。快划的起点在当次惊动时确定。离开预览、暂停和拖动窗口时都不会把指针坐标存进草稿。
+- 水面的波动同时改变光束和水下亮斑。鱼身弧度、侧倾与观察角度控制背部和鳃盖的高光，灯鱼的蓝绿色侧带与红色区域各自着色。自选濠梁中的黑尾大勾和近海的两种群游鱼共用预设濠梁的三维群游计算。系统按居民数量，从 72 个运动位置中交错取近、中、远三层。增加一尾鱼时，原先的鱼会保留自己的位置。大眼鲹和黄蓝背梅鲷各有独立的时间、深度与游速，混养时转向各有先后。
+- 青谷、海草湾、石原的根和笔触分别存储。近景沿叶脉逐段弯曲，字符依然在原来的格子里。青谷最远处的小叶在载入时合并成底景，继续受水光影响。
+- 石原的石面使用三维几何烘焙。水草从草床的表面生长，鱼和石块按照距视点的深度互相遮挡。同一条鱼游远时会变小，轮廓与水色逐渐融合。浅溪的水色保持稳定，水流由绕石的局部亮线和浮粒表现。造景里的矿石、沉木、落叶和底砂只在构建时绘制。
+- 「我的鱼缸」使用稳定的场景编号 14。应用与扩展分别校验版本、物种编号和数量。投喂、饥饿、清洁与任务状态预留在 [Care.hpp](../Source/Aquarium/Care.hpp)，和鱼缸方案分开。当前没有启用养护计时、提醒、任务或惩罚。
+
+### 鱼身与礁体
+
+《蓝水岬》的[前景](../Assets/Aquarium/Cape/Headland.hpp)用射线找到受光面、拱脚和洞口。[海扇](../Assets/Aquarium/Cape/Colony.inc)由分叉、逐渐变细的圆枝组成。每个字符格记录最靠前的表面，鱼身和鱼鳍的六个采样点分别与它比较。四座礁景中，鱼只覆盖半格或更少时，原有的枝条笔画仍会保留。
+
+《蓝水岬》《珊瑚水道》《外礁坡》各有一张[三维距离场](../Scripts/BakeReef.hpp)。构建时用 1152 列的可见表面和按材料估计的厚度生成 128 × 72 × 96 个体素，格间允许有空隙。运行时根据鱼身、鼻尖和行进方向前方的距离来转向和减速。前后两段轨迹衔接时，如果直线会穿礁，就在构建时为对应的鱼选择一条[过渡弧线](../Scripts/ReefHandoff.hpp)。三张场景各自的轨迹和距离场一起保存，切换字符密度时沿用同一份数据。
+
+距离场近似描述障碍的外形。半透明的细鳍由前后遮挡来表现，摆尾和每根鳍条不做刚体碰撞。
 
 ## 本机检查
 
@@ -38,11 +96,22 @@ build/preview build/Haoliang.png 5120 2880 1.4 13
 BLOOM_SHRIMP=1 build/preview build/Leaf.png 1920 1080 1.7 11
 BLOOM_AROWANA=2 build/preview build/Silver.png 1920 1080 .4 12
 BLOOM_DISPLAY=1 build/preview build/Fins.png 1920 1080 3.5 9
+BLOOM_SURVEY=1 BLOOM_PACED=1 ./Tests/bench.sh 5120 72 9 14
+BLOOM_HABITAT=20 BLOOM_DENSITY=5 build/preview build/Cape.png 5120 2880 7 14
+BLOOM_HABITAT=21 BLOOM_DENSITY=4 build/preview build/Channel.png 5120 2880 1 14
+BLOOM_HABITAT=7 build/preview build/Lagoon.png 1920 1080 2.3 14
+BLOOM_HABITAT=6 BLOOM_EMPTY=1 build/preview build/Forest.png 1920 1080 2.3 14
+BLOOM_HABITAT=12 BLOOM_DENSITY=3 build/preview build/Shoal.png 5120 2880 4.57 14
+BLOOM_HABITAT=13 BLOOM_DENSITY=5 build/preview build/Grove.png 5120 2880 4.57 14
+./Tests/studio.sh
 ./build.sh gallery
 ./build.sh movie
 BLOOM_AQUARIUM_REEL=1 build/movie build/Aquariums-1080p.mp4 1920 1080 13
+BLOOM_STUDIO_REEL=1 BLOOM_DENSITY=2 build/movie build/My-Aquarium-1080p.mp4 1920 1080 14
 ```
 
-`BLOOM_AROWANA` 取 0、1、2，依次为超级红龙、过背金龙、银龙。`BLOOM_DENSITY` 取 0 至 3。`BLOOM_TAP` 是敲击发生的媒体秒数。离屏工具使用这些参数，应用通过控制窗口和菜单栏选择。
+布置页的 75 秒样片从蓝水岬开始，依次掠过全部 17 处造景。林泉出现两次，分别展示混养鱼群和独游的绣球斗鱼。制作样片时使用推荐组合，全程以每秒 24 帧绘制。
+
+`BLOOM_AROWANA` 取 0、1、2，依次为超级红龙、过背金龙、银龙。所有水族箱的 `BLOOM_DENSITY` 都可取 0 至 5。群游缸的高密度开销主要在 CPU，先从 864 列试起。`BLOOM_TAP` 是敲击发生的媒体秒数。离屏工具使用这些参数，应用通过控制窗口和菜单栏选择。
 
 参见[作品来源](../ARTWORKS.md#five-aquariums--五座水族箱)与[测试说明](Verification.md)。

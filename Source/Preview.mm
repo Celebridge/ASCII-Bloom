@@ -6,15 +6,23 @@
 // pipeline as the wallpaper, without creating a window or reading the screen.
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(2-13) [x y cropWidth cropHeight]\n"); return 2; }
+        if(argc!=6 && argc!=10) { fprintf(stderr,"preview file width height seconds mode(2-14) [x y cropWidth cropHeight]\n"); return 2; }
         NSURL *url=[NSURL fileURLWithPath:@(argv[1])];
         int w=atoi(argv[2]),h=atoi(argv[3]);
         float time=atof(argv[4]); Mode mode=Mode(atoi(argv[5]));
         int x=0,y=0,cw=w,ch=h;
         if(argc==10) { x=atoi(argv[6]);y=atoi(argv[7]);cw=atoi(argv[8]);ch=atoi(argv[9]); }
-        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<2 || int(mode)>int(Mode::Haoliang)) return 2;
+        if(x<0 || y<0 || cw<1 || ch<1 || cw>w-x || ch>h-y || int(mode)<2 || int(mode)>int(Mode::Studio)) return 2;
         id<MTLDevice> device=MTLCreateSystemDefaultDevice();
         Renderer *r=[[Renderer alloc] initWithDevice:device shader:@"Source/Ink.metal"];
+        if(mode==Mode::Studio){
+            int tank=7;
+            if(const char *s=getenv("BLOOM_HABITAT"))tank=atoi(s);
+            if(tank<0||tank>=aquarium::habitatCount)return 2;
+            auto plan=getenv("BLOOM_EMPTY")?aquarium::emptyPlan(tank):aquarium::recommended(tank);
+            if(const char *s=getenv("BLOOM_STOCK"))if(!aquarium::decode(s,plan))return 2;
+            r.studioPlan=plan;
+        }
         if(isAquarium(mode)){
             AquaOptions options;
             if(const char *value=getenv("BLOOM_AROWANA"))options.strain=std::clamp(atoi(value),0,2);

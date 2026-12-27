@@ -29,7 +29,7 @@ build/icon
 /usr/bin/iconutil -c icns build/Bloom.iconset -o build/Bloom.icns
 app="${BLOOM_OUTPUT:-ASCII Bloom.app}/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
-compile Source/App.mm Source/Controls.mm -framework ServiceManagement -o "$app/MacOS/ASCIIBloom"
+compile Source/App.mm Source/Controls.mm Source/Studio.mm -framework ServiceManagement -o "$app/MacOS/ASCIIBloom"
 cp Source/Info.plist "$app/"
 cp Source/{Ink,Paper,Dragons,Crane}.metal build/Dragons.scroll Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$app/Resources/"
 if [[ -n "${BLOOM_SUNRISE_SITE:-}" ]]; then
@@ -39,24 +39,20 @@ elif [[ -f "$app/Resources/SunriseSite.plist" ]]; then
 fi
 mkdir -p "$app/Resources/Aquariums"
 cp build/Aquariums/*.lzfse "$app/Resources/Aquariums/"
+./Scripts/bake-portraits.sh
+mkdir -p "$app/Resources/Studio"
+compile Source/Preview.mm -o build/preview
+for design in {0..21}; do
+    BLOOM_HABITAT="$design" BLOOM_EMPTY=1 build/preview "build/Studio/tank-$design.png" 384 216 1.4 14
+done
+cp build/Studio/{fish,tank}-*.png "$app/Resources/Studio/"
 cp build/Bloom.icns "$app/Resources/"
 cp build/OrbitTemplate.png build/OrbitTemplate@2x.png "$app/Resources/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$app/Resources/"
+./Scripts/bake-gallery.sh
+mkdir -p "$app/Resources/Gallery"
+cp build/native/{Orbit,Kanagawa,Starry,Sunrise,Inkwell,Dragons,Crane,Amber,Creek,Garden,Arowana,Haoliang,Studio}.png "$app/Resources/Gallery/"
 if [[ "${BLOOM_NATIVE:-1}" == 1 ]]; then
-    mkdir -p build/native
-    compile Source/Preview.mm -o build/preview
-    build/preview build/native/Orbit.png 576 324 1 2
-    build/preview build/native/Kanagawa.png 576 324 10 3
-    build/preview build/native/Starry.png 576 324 10 4
-    build/preview build/native/Sunrise.png 576 324 10 5
-    build/preview build/native/Inkwell.png 576 324 84 6
-    build/preview build/native/Dragons.png 576 324 22.249224 7
-    build/preview build/native/Crane.png 576 324 44.498447 8
-    build/preview build/native/Amber.png 576 324 2.8 9
-    build/preview build/native/Creek.png 576 324 3.8 10
-    build/preview build/native/Garden.png 576 324 2.5 11
-    build/preview build/native/Arowana.png 576 324 .4 12
-    build/preview build/native/Haoliang.png 576 324 1.4 13
     Native/compile.sh "$app/Extensions/BloomOrbit.appex"
 elif [[ -e "$app/Extensions/BloomOrbit.appex" ]]; then
     echo "Use a fresh BLOOM_OUTPUT for a desktop-only build." >&2

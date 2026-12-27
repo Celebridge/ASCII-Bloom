@@ -1,6 +1,13 @@
 #pragma once
 #include "Aquatic.hpp"
+#include "ReefSpace.hpp"
+#include "CellPacking.hpp"
+#include "RiverLight.hpp"
+#include "SunWindow.hpp"
+#include "Library.hpp"
+#include "Plants.hpp"
 #include <array>
+#include <memory>
 namespace aquarium {
 constexpr int old=0,creek=1,garden=2,cove=3,haoliang=4;
 struct Site{uint8_t r,g,b,glyph;int8_t depth;uint8_t tag;};
@@ -30,6 +37,7 @@ struct Pulses {
 struct School{
     static constexpr int capacity=72;
     Fish shoal[capacity];
+    const ReefSpace* reef=nullptr;
     int number=0,habitatID=0;
     uint32_t seed=60127;
     double random(){seed=1664525u*seed+1013904223u;return double(seed)/4294967296.;}
@@ -49,19 +57,35 @@ struct School{
     #include "Shoal.inc"
     #include "Swimming.inc"
 };
+template<int W> inline void prepareWaves(double (&sine)[3][W],double (&cosine)[3][W]){
+    for(int i=0;i<W;i++)for(int j=0;j<3;j++){
+        const double phase=(i+.5)/W*(j==0?16.8:j==1?33.:67.);
+        sine[j][i]=sin(phase);cosine[j][i]=cos(phase);
+    }
+}
+template<int W> struct PortraitBed {
+    double time=0,extraFlow=0;
+    int habitatID=garden;
+    bool detail=false;
+    Pulses wakes{};
+    SunWindow lightBox;
+    double waveSine[3][W],waveCosine[3][W];
+    #include "Bed.inc"
+    #include "Scene.inc"
+    PortraitBed(){seedBed();prepareWaves<W>(waveSine,waveCosine);}
+};
 template<int W> struct Tank:School {
-    static constexpr int H=rowsFor(W), N=W*H, wx=W*MX, hy=H*MY, sub=wx*hy;
+    #include "Bed.inc"
+    static constexpr int wx=W*MX, hy=H*MY, sub=wx*hy;
+    bool customStock=false;
+    SunWindow lightBox;
     #include "Shapes.inc"
     Tank(){
-        for(int k=0;k<N;k++)grain[k]=grainAt(401+k);
-        for(int i=0;i<W;i++)for(int j=0;j<3;j++){
-            const double phase=(i+.5)/W*(j==0?16.8:j==1?33.:67.);
-            waveSine[j][i]=sin(phase);waveCosine[j][i]=cos(phase);
-        }
+        seedBed();
+        prepareWaves<W>(waveSine,waveCosine);
     }
-    uint8_t symbol[N],cells[4*N],occupied[N];
+    uint8_t occupied[N];
     double waveSine[3][W],waveCosine[3][W];
-    float rgb[3*N],grain[N],waterDepth[N];
     float zz[sub],lum[sub];uint8_t mat[sub],glimmer[sub],spectral=0;
     float vx[1400],vy[1400],vz[1400],vl[1400];
     float spineX[33],spineY[33],spineZ[33],sideX[33],sideY[33],sideZ[33];
@@ -69,8 +93,15 @@ template<int W> struct Tank:School {
     int vertexCount=0;
     #include "Fish.inc"
     #include "Penguin.inc"
+    #include "Varieties.inc"
     #include "Shrimps.inc"
     #include "Scene.inc"
     #include "Haoliang.inc"
+    const uint8_t* render(const Site* sites){
+        print({sites});
+        if(!detail)schools();
+        inverts();
+        return packRGB();
+    }
 };
 }

@@ -1,8 +1,32 @@
 # Artwork sources · 美术作品来源
 
+## Aquarium studio · 水族馆
+
+The five new layouts are original programs, drawn with fixed character cells. We studied the intersecting slopes in [ADA’s Iwagumi notes](https://www.adana.co.jp/en/aquajournal/suikeiwords01/), the planted rocks in [Geoffrey Defaye’s layout](https://showcase.aquatic-gardeners.org/2014/show124.html), and the layers of submerged roots in [Wang Peng’s biotope](https://showcase.aquatic-gardeners.org/2019/show563.html). Reef silhouettes draw on the tiered colonies in [MantisReef’s peninsula](https://www.reef2reef.com/ams/reef-of-the-month-february-2023-mantisreefs-amazing-peninsula-reef.911/), the passage below [a shallow reef](https://www.nano-reef.com/gallery/image/42953-mikeymikemikes-shallow-reef-iwagumi-sps-edition-july-update-after-the-great-tank-spill-of-2016/) and the low coastal planting in [Brad908’s tank](https://www.nano-reef.com/featured/2016/brad908-r114/). Reference photos remain with their respective owners. No photo pixels are used in these layouts.
+
+石原、黑水林、珊瑚潟湖、外礁坡、海草湾都由程序绘制。参考作品启发了草坡的交错、林下留白、岩礁下的通道和海草的高低分布。鱼的游姿经过艺术化简化，虚拟缸的限制只用于画面编排。
+
+For the lighting, see the [neon tetra study on variable structural colour](https://pmc.ncbi.nlm.nih.gov/articles/PMC3024824/) and [Schooling of light reflecting fish](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0289026). The renderer uses a simplified, art-directed surface response. It computes a light direction on the curved body, a view-dependent band of colour and a small moving reflection on the gill and shoulder. The timing and brightness are artistic choices.
+
+### Open-water schools · 近海群游
+
+Blue Cape and Coral Channel are original character drawings. References for the silver school and the changing direction of the yellow tails include the Fishes of Australia entries for [bigeye scad](https://fishesofaustralia.net.au/home/species/2988) and [blue fusilier](https://fishesofaustralia.net.au/Home/species/1233). No reference photographs are bundled.
+
+《蓝水岬》的石拱、海扇和《珊瑚水道》的浅砂、珊瑚台都由程序绘制。两种新鱼的背色、眼睛和尾鳍取材于[大眼鲹](https://australian.museum/learn/animals/fishes/bigeye-scad-selar-crumenophthalmus-bloch-1793/)和[黄蓝背梅鲷](https://australian.museum/learn/animals/fishes/yellow-and-blueback-fusilier-caesio-teres-seale-1906/)。鱼群的数量、游速与转向节奏按壁纸构图设定。
+
+The headland at Blue Cape is an original procedural sculpture. A ray through an eroded solid finds the stone surface and the opening in the arch. The sea fans have tapering round branches, and each table coral has an underside and a base. Separate distance fields guide fish near the rock in Blue Cape, Coral Channel and Reef Slope.
+
+《蓝水岬》由起伏的岩体切出斜向石拱。海扇的分枝有前后和粗细之分，桌珊瑚有冠缘、下表面和分叉底座。《珊瑚水道》《外礁坡》和《珊瑚潟湖》也各有独立的地形与珊瑚造型。
+
+### Riverbeds, stone and depth · 河床与景深
+
+The new stream studies the coarse banks of [Yin Qi’s Lagu Lagu Creek](https://showcase.aquatic-gardeners.org/2019/show471.html) and the open water over pebbles in [Varvara Kozmenko’s mountain stream](https://showcase.aquatic-gardeners.org/2017/show703.html). For the stones, we studied [ADA’s natural materials](https://www.adana.co.jp/en/aquajournal/ada-layout-material-ishi/) and the layered slopes of [Nguyen Minh Toan’s Ripple](https://aqualibs.com/aquascaping-guide/aquascaping-steps-iaplc-2023-rank-133-ripple-nguyen-minh-toan-vietnam/). The driftwood and leaf litter in [José Antonio Dos Reis’s Paraná Atauí river](https://showcase.aquatic-gardeners.org/2018/show423.html) and the scale of [Kyle Verry’s shallow marine tank](https://www.practicalfishkeeping.co.uk/readers-visits/your-tanks-kyle-verry/) informed the other settings.
+
+石原的石体由程序生成，裂纹、矿脉、草被和投影在同一视角下计算。浅溪的卵石、旧缸的树结、海湾的碎珊瑚和贝壳也都由几何形状与字符绘成。上述造景仅供观察，不随应用分发。
+
 ## Five aquariums · 五座水族箱
 
-Amber, Shallow Stream, Green Valley and Arowana grew out of observations of the creator’s own aquarium and studies of aquascaping. In Haoliang, a simulated school of penguin tetras swims past driftwood in shafts of light. The terrain, plants, fish, shrimp and water were drawn by hand in code. The app and previews render those scenes on a fixed grid of characters. The original aquarium photographs and reference images are excluded from the distribution. The project’s MIT license covers the code.
+Amber, Shallow Stream, Green Valley and Arowana grew out of observations of the creator’s own aquarium and studies of aquascaping. In Haoliang, a simulated school of blackline tail tetras swims past driftwood in shafts of light. The terrain, plants, fish, shrimp and water were drawn by hand in code. The app and previews render those scenes on a fixed grid of characters. The original aquarium photographs and reference images are excluded from the distribution. The project’s MIT license covers the code.
 
 旧缸、浅溪、青谷和裸缸·龙鱼从对自有水族箱的观察和造景参考出发。濠梁·黑尾大勾用程序模拟鱼群从沉木旁游过、穿入光束的姿态。底床、水草、鱼虾和水流都由手工编写的程序在固定字符网格上重画。应用和预览采用程序绘制的画面，原始照片及参考图不随项目分发。MIT 许可适用于项目代码。
 
@@ -80,3 +104,8 @@ Wikimedia Commons marks this reproduction PD-Art and notes that rules for reprod
 The three-dimensional paper model, lighting and character design were created for ASCII Bloom. The geometry and renderer in `Source/Crane.metal` are covered by the project’s MIT license.
 
 《纸鹤》为 ASCII Bloom 原创。折面、投影和纸纹由代码生成。
+## Sunlit aquariums · 晴天水草缸与斗鱼
+
+Sunlit Shoal, Spring Grove, Celadon Moon, Vermilion and Glasshouse are original code drawings in `Assets/Aquarium/Sunlit`. The eight solo fish use a curved spine, articulated membranes and procedurally painted markings. Their silhouettes and fin gestures are interpretations for the wallpaper. The movements of the sunbeams and the patterns on the sand both come from the animated surface of the water.
+
+《晴汀》《林泉》《月白》《朱漆》和《玻璃花房》由程序构图。八尾斗鱼的姿态、鳍形与配色为壁纸演绎。水面与水底共享一套波动计算，所有字符都留在固定的网格上。

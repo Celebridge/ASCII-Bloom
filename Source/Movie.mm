@@ -20,6 +20,17 @@ static constexpr AquariumShot reel[]={
     {Mode::Arowana,5,.05,0}, {Mode::Arowana,5,9.2,1}, {Mode::Arowana,6,19.4,2}
 };
 
+static constexpr AquariumShot tour[]={
+    // 75 seconds, all 17 settings. Stay at Spring Grove for a second
+    // shot so the single fish and the community share one landscape.
+    {Mode::Studio,7,16.5,20},{Mode::Studio,4,7.2,21},{Mode::Studio,4,.5,7},
+    {Mode::Studio,4,1.,8},{Mode::Studio,4,3.,9},
+    {Mode::Studio,4,1.4,10},{Mode::Studio,4,1.1,11},{Mode::Studio,4,5.1,13},
+    {Mode::Studio,4,4.5,6},{Mode::Studio,4,2.7,0},{Mode::Studio,4,1.5,1},
+    {Mode::Studio,4,1.5,2},{Mode::Studio,4,.7,5},{Mode::Studio,4,12.6,3},
+    {Mode::Studio,4,1.5,14},{Mode::Studio,4,2.5,15},
+    {Mode::Studio,4,3.1,16},{Mode::Studio,4,2.7,4}
+};
 static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     NSError *error=nil;
     if([NSFileManager.defaultManager fileExistsAtPath:url.path]){
@@ -63,10 +74,20 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
     if(isPaper(mode)){end=scenePeriod(mode);count=int(end*24);}
     if(mode==Mode::Inkwell){end=getenv("BLOOM_STAGES")?12.:88.;count=int(end*24);}
-    const bool gallery=isAquarium(mode) && getenv("BLOOM_AQUARIUM_REEL");
+    const bool showStudio=mode==Mode::Studio && getenv("BLOOM_STUDIO_REEL");
+    const bool gallery=showStudio || (isAquarium(mode) && getenv("BLOOM_AQUARIUM_REEL"));
+    const auto firstShot=showStudio?std::begin(tour):std::begin(reel);
+    const auto endShot=showStudio?std::end(tour):std::end(reel);
+    if(mode==Mode::Studio && !gallery){
+        const int h=getenv("BLOOM_HABITAT") ? atoi(getenv("BLOOM_HABITAT")) : 7;
+        if(h<0||h>=aquarium::habitatCount)return 2;
+        auto design=getenv("BLOOM_EMPTY")?aquarium::emptyPlan(h):aquarium::recommended(h);
+        if(const char *s=getenv("BLOOM_STOCK"))if(!aquarium::decode(s,design))return 2;
+        renderer.studioPlan=design;
+    }
     if(isAquarium(mode)){
         end=gallery?0.:30.;
-        if(gallery)for(const auto& shot:reel)end+=shot.seconds;
+        if(gallery)for(auto shot=firstShot;shot!=endShot;++shot)end+=shot->seconds;
         count=int(end*24);
         AquaOptions o;
         if(const char* value=getenv("BLOOM_AROWANA"))o.strain=std::clamp(atoi(value),0,2);
@@ -107,11 +128,13 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
         float brightness=1;
         if(gallery){
             double elapsed=stamp;
-            for(const auto& shot:reel){
+            for(auto position=firstShot;position!=endShot;++position){
+                const auto& shot=*position;
                 if(elapsed>=shot.seconds){elapsed-=shot.seconds;continue;}
                 mode=shot.scene;
                 pen=shot.start+elapsed;
-                AquaOptions o;o.strain=shot.variety;o.setClose(mode,shot.detail);
+                if(showStudio)renderer.studioPlan=aquarium::recommended(shot.variety);
+                AquaOptions o;o.strain=showStudio?0:shot.variety;o.setClose(mode,shot.detail);
                 renderer.aquarium=o;
                 AquaCue cue;if(shot.display)cue.trigger(mode,true,.46);
                 renderer.aquariumCue=cue;

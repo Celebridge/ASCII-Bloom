@@ -36,3 +36,6 @@ SunriseSite.plist
 Preview/Scroll/*
 !Preview/Scroll/*.webp
 !Preview/Aquariums.jpg
+!Preview/My-Aquarium.webp
+!Preview/Studio-en.jpg
+!Preview/Studio-zh.jpg

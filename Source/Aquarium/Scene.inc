@@ -1,63 +1,189 @@
-  void print(const Region &o){
+  void print(const Region &terrain,int exhibit=-1){
     // The keying of the ink is more pronounced than that of the surface.
     // The stream is legible as horizontal lines, the garden as leaf strokes.
     const int id=detail?cove:habitatID;
     const double t=time;
     const double riverT=time+extraFlow;
-    const double drift=id==creek?1.0:id==garden?.30:.47;
+    const bool creekLight=id==creek;
+    const bool gardenLight=id==garden&&(exhibit<0||exhibit==2);
+    const bool filtered=optics&&(gardenLight||exhibit>=5);
+    const bool forest=exhibit==6, marine=exhibit>=7;
+    const double strength=gardenLight?.61:forest?.53:exhibit==8?.75:exhibit==5?.68:exhibit==9?.79:.76;
+    const double bright=id==garden?1.45:creekLight?1.31:id==old?1.24:1.13;
+    const Region o=plantedBackdrop(terrain);
+    const int project=exhibit>=0?exhibit:habitatID;
+    lightBox.ensure(project,W,H);
+    // A single change in surface slope affects glints, the mottling on
+    // the back wall and the sand. Keep the dark gaps between rock shelves.
+    RiverLight::Field::Scanline shafts, glass;
+    std::array<RiverLight::Column,W> columns;
+    std::array<RiverLight::View,(W+1)/2> gardenSurface;
+    if(optics)for(int i=0;i<W;i++)columns[i]=optics->column((i+.5)/W);
+    const double drift=id==garden?.30:.47;
+    // The non-rooted fronds live in the original colour grid. Keep
+    // their base on the shelf and sample across the cell, so a slow
+    // stroke does not jump an entire column when its direction changes.
+    const bool driftFronds=!detail && !plants && (exhibit>=6 && exhibit<=8);
     double wind[W];
-    if(id==garden||id==creek)for(int i=0;i<W;i++)
+    if(driftFronds)for(int i=0;i<W;i++)
         wind[i]=.49*sin((i+.5)/W*14+t*.73);
     for(int j=0;j<H;j++){
       const double y=(j+.5)/H;
+      if(optics){optics->shafts.row(shafts,y);optics->glass.row(glass,y);}
+      // The garden's surface light is a wash. Two columns can share an
+      // optical sample while the individual glyphs keep their own grain.
+      if(optics&&(!filtered||gardenLight)&&y<.168)for(int i=0;i<W;i+=2)
+        gardenSurface[i/2]=optics->visible(columns[i],y,0.,.5);
+      const double penetration=fade(.003,.139,y)*fade(1.13,.04,y)*strength;
       const double wave=sin(y*16.45-t*.97)*.72+.28*cos(y*41.4+t*1.21);
       const double surface=fade(.127,.001,y);
       const double sway=sin(t*1.07+y*8.48)+.50*sin(t*.61-y*15.8);
-      const double bright=id==garden?1.45:id==creek?1.43:id==old?1.24:1.13;
       const double xshift=(riverT*drift*.115)+wave*.026;
       const double current=windAt(j)+.36*t;
-      const double phase0=-16.8*xshift+wave*4.3+sin(41.34*y);
-      const double phase1=-33.*xshift+wave+y*44;
       const double phase2=-67.*xshift+current;
-      const double s0=sin(phase0),c0=cos(phase0),s1=sin(phase1),c1=cos(phase1),s2=sin(phase2),c2=cos(phase2);
-      for(int i=0,k=W*j;i<W;i++,k++){
-        const auto &at=o.sites[k];
-        int idx=k;
-        if((id==garden||id==creek)&&at.tag!=3&&at.tag!=1){
-          int offset=int(round((.38+1.02*(1-y))*(sway+wind[i])));
-          int q=stdClamp(i+offset,0,W-1)+W*j;
-          if(at.tag==2||o.sites[q].tag==2)idx=q;
-        }
-        const auto &a=o.sites[idx];
-        const double seed=grain[k];
-        const int p=k*3;
-        waterDepth[k]=a.depth*.01f;
-        double L=bright;
-        if(id==creek&&(a.tag==1||a.tag==4))L*=.72+1.01*a.r/255.;
-        int ch=a.glyph;
-        if(!a.tag){
-          if(id==creek){
-            const double run=waveSine[0][i]*c0+waveCosine[0][i]*s0;
-            const double line=waveSine[1][i]*c1+waveCosine[1][i]*s1;
-            L+=.116*run;
-            if(seed>.22&&line>.55&&run>.04)ch=seed>.64?code('~'):code('-');
-          }else if(id==garden){
-            L+=.061*wave;
-          }else L+=.037*wave;
-          if(surface>0){
-            const double glimmer=waveSine[2][i]*c2+waveCosine[2][i]*s2;
-            const double pulse=clip(glimmer*1.65-.57)*surface;
-            L+=pulse*.82;
-            if(pulse>.36)ch=seed>.62?code('='):code('~');
+      const double s2=sin(phase2),c2=cos(phase2);
+      const double riffle=creekLight?-3.27*riverT+9.61*y+1.82*sin(22.3*y):0.;
+      const Site* row=o.sites+j*W;
+      std::array<Site,W> shifted;
+      if(driftFronds){
+        const double anchor=exhibit==7?.84:exhibit==8?(y<.625?.495:.908):.0;
+        const double freePart=fade(.015,exhibit==7?.135:.305,abs(y-anchor));
+        if(freePart>0){
+          const double extent=(exhibit==6?.75:exhibit==8?1.65:1.3)*W/720.;
+          // The row sway and column wind sum to at most 1.99. Include
+          // another cell for the far end of the interpolation.
+          const int limit=int(ceil(1.99*extent*freePart))+1;
+          int first=0,last=W;
+          while(first<W&&row[first].tag!=2)first++;
+          if(first<W){
+            while(row[last-1].tag!=2)last--;
+            first=std::max(0,first-limit);
+            last=std::min(W,last+limit);
+            std::copy_n(row,W,shifted.begin());
+            for(int i=first;i<last;i++){
+              const int tag=row[i].tag;
+              if(tag==3||tag==1||tag==4)continue;
+              const double sample=clip(i+extent*freePart*(sway+wind[i]),0.,W-1.);
+              const int low=int(sample);
+              const auto& a=row[low];
+              const auto& b=row[std::min(W-1,low+1)];
+              if(tag==2||a.tag==2||b.tag==2){
+                const double f=sample-low;
+                auto& blend=shifted[i];
+                blend=f<.5?a:b;
+                blend.r=uint8_t(mix(a.r,b.r,f)+.5);
+                blend.g=uint8_t(mix(a.g,b.g,f)+.5);
+                blend.b=uint8_t(mix(a.b,b.b,f)+.5);
+              }
+            }
+            row=shifted.data();
           }
-        }else if(a.tag==2){
-          L+=.11*wave;
-          if((seed*27.-int(seed*27.))<.12&&wave>.5)ch=code('/');
-        }else if(a.tag==3){
-          L+=.025*wave;
+        }
+      }
+      const double reflectionFall=fade(.142,.048,y);
+      const double baseWater=bright+(id==garden?.061:.037)*wave;
+      const double baseSand=bright+.025*wave;
+      const double optBright=.29*strength;
+      const double optSolid=strength*.28;
+      const float scatterR=marine?.32f:forest?1.f:.61f;
+      const float scatterG=forest?.64f:.95f;
+      const float scatterB=forest?.27f:1.f;
+      for(int i=0,k=W*j;i<W;i++,k++){
+        const auto& a=row[i];
+        const double seed=grain[k];
+        const float z=a.depth*.01f;
+        waterDepth[k]=z;
+        int ch=a.glyph;
+        const double x=(i+.5)/W;
+        const float tintX=(i+.5f)*((RiverLight::cols-1.f)/W);
+        float color[3];
+        const auto pigment=[&](double level){
+          const double value=level/255.;
+          color[0]=a.r*value;color[1]=a.g*value;color[2]=a.b*value;
+        };
+        if(filtered){
+          // The wash and the window use their original sample positions.
+          // When both round to the same coordinate they share a refraction.
+          const float lightX=x*(RiverLight::cols-1);
+          if(!a.tag){
+            const double shaft=RiverLight::scale(shafts.at(lightX));
+            const double spot=RiverLight::scale(glass.at(lightX));
+            double L=bright+(.94*shaft+.32*spot)*penetration;
+            if(y<.168){
+              const auto face=gardenLight?gardenSurface[i/2]:optics->visible(columns[i],y,seed-.5,seed);
+              L+=1.51*face.light*strength;
+              if(grainAt(k+91873)<.59*face.reflection*reflectionFall)ch=code(face.crest>.30?'=':'~');
+            }
+            if(!ch&&seed<.24*shaft*penetration)ch=seed>.033?code(':'):code('.');
+            pigment(L);
+            const float scatter=.102f*std::max(0.,L-bright);
+            color[0]+=scatter*scatterR;
+            color[1]+=scatter*scatterG;
+            color[2]+=scatter*scatterB;
+            float beam=shaft,wall=spot;
+            if(lightX!=tintX){
+              beam=RiverLight::scale(shafts.at(tintX));
+              wall=RiverLight::scale(glass.at(tintX));
+            }
+            if(!ch&&seed<.058+.061*beam+.052*surface)ch=code(seed>.046?'.':seed>.022?',':':');
+            lightBox.tintWater(k,color,beam,wall,seed,y);
+          }else if(a.tag==3){
+            const double floorZ=clip(.50+.84*z+.016*(seed-.5));
+            pigment(bright+optBright*RiverLight::scale(optics->floor.at(x,floorZ)));
+            const double sandZ=clip(.54+.79*z+.027*(seed-.5));
+            const float sand=RiverLight::scale(optics->floor.at(x,sandZ));
+            const float beam=RiverLight::scale(shafts.at(tintX));
+            lightBox.tintGround<true>(k,a.tag,color,beam,sand,seed,z);
+          }else{
+            const double shaft=RiverLight::scale(shafts.at(lightX));
+            const double L=bright*(.964+optSolid*shaft);
+            pigment(L+(a.tag==2?.067*wave:0.));
+            const float beam=lightX==tintX?shaft:RiverLight::scale(shafts.at(tintX));
+            lightBox.tintGround<false>(k,a.tag,color,beam,0.f,seed,z);
+          }
+        }else{
+          double L=bright;
+          if(creekLight){
+            // The baked waterlines carry a moving glint.
+            if(!a.tag&&(ch==code('-')||ch==code('~')||ch==code('='))){
+              const double pulse=clip(1.68*cos(27.4*x+riffle+.72*seed)-.55);
+              const double beam=optics?RiverLight::scale(shafts.at(x*(RiverLight::cols-1))):0.;
+              L+=pulse*(.10+.07*beam);
+            }
+          }else if(!a.tag){
+            L=baseWater;
+            if(surface>0){
+              const double glimmer=waveSine[2][i]*c2+waveCosine[2][i]*s2;
+              const double pulse=clip(glimmer*1.65-.57)*surface;
+              L+=pulse*.82;
+              if(pulse>.36)ch=seed>.62?code('='):code('~');
+            }
+          }else if(a.tag==3){
+            L=baseSand;
+          }
+          pigment(L);
+          const float beam=optics?RiverLight::scale(shafts.at(tintX)):0.f;
+          if(!a.tag){
+            const float wall=optics?RiverLight::scale(glass.at(tintX)):0.f;
+            if(optics){
+              if(y<.168){
+                const auto face=gardenSurface[i/2];
+                float glint=face.light*(creekLight?.23f:.38f);
+                color[0]+=.79f*glint;color[1]+=.94f*glint;color[2]+=.88f*glint;
+                if(grainAt(k+9517)<.34*face.reflection)ch=code(face.crest>.30?'=':'~');
+              }
+              if(!ch&&seed<.058+.061*beam+.052*surface)ch=code(seed>.046?'.':seed>.022?',':':');
+            }
+            lightBox.tintWater(k,color,beam,wall,seed,y);
+          }else if(a.tag==3){
+            const float sand=optics?RiverLight::scale(optics->floor.at(x,clip(.54+.79*z+.027*(seed-.5)))):0.f;
+            lightBox.tintGround<true>(k,a.tag,color,beam,sand,seed,z);
+          }else{
+            lightBox.tintGround<false>(k,a.tag,color,beam,0.f,seed,z);
+          }
         }
         symbol[k]=ch;
-        rgb[p]=a.r*(L/255.);rgb[p+1]=a.g*(L/255.);rgb[p+2]=a.b*(L/255.);
+        rgb[3*k]=color[0];rgb[3*k+1]=color[1];rgb[3*k+2]=color[2];
       }
     }
     // A tap sends two short, broken crests along the glass. Only cells
@@ -98,18 +224,6 @@
       rgb[3*k]+=a1*.63;rgb[3*k+1]+=a1*.90;rgb[3*k+2]+=a1;
       symbol[k]=id==creek?(phase>.79?code('~'):code('-')):(phase>.87?code('o'):code('.'));
     }
+    rootedFoliage(o,bright*lightBox.leafExposure(),filtered);
   }
   static double windAt(int j){return (hash32(j)&1023)*.012;}
-  static double fract(double x){return x-floor(x);}
-  static int stdClamp(int x,int a,int b){return x<a?a:x>b?b:x;}
-  static inline uint8_t channel(float v){return (uint8_t)(clip(v)*255+.5);}
-  const uint8_t* render(const Site* sites){
-    print({sites});
-    if(!detail)schools();
-    inverts();
-    for(int k=0;k<N;k++){
-      cells[4*k]=symbol[k];
-      for(int c=0;c<3;c++)cells[4*k+1+c]=channel(rgb[3*k+c]);
-    }
-    return cells;
-  }

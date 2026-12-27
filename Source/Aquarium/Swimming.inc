@@ -196,9 +196,10 @@
         alarm=max(alarm,impulse);
       }
       a.panic=max(alarm,a.panic*exp(-dt*2.3));
+      const double cruise=reef?reef->steer(a,sx,sy,sz):1.;
       a.fx=sx;a.fy=sy;a.fz=sz;
       if(shoaling){
-        a.energy=.105+.085*a.tempo+.027*(1+sin(a.bias+time*1.54))+.045*hurry+.25*a.panic;
+        a.energy=cruise*(.105+.085*a.tempo+.027*(1+sin(a.bias+time*1.54))+.045*hurry+.25*a.panic);
         continue;
       }
       const double surge=pow(.5+.5*sin(time*2.1+a.bias+.72*cos(time*1.11+a.group)),4);
@@ -218,7 +219,7 @@
       a.roll+=(bank-a.roll)*min(1,dt*5.7);
       a.ux=cos(a.yaw)*cos(a.tilt);a.uz=sin(a.yaw)*cos(a.tilt);a.uy=sin(a.tilt);
       const double speed=a.energy*(1-.17*min(1,abs(a.turn)*.46));
-      a.v+=(speed-a.v)*min(1,dt*3.85);
+      a.v+=(speed-a.v)*min(1,dt*(reef&&speed<a.v?7.4:3.85));
       const double drift=habitatID==creek?(.047+.077*freshet+.018*sin(time+4*a.y))*fade(.70,.39,a.x):0.;
       a.x=clip(a.x+(shoaling?dt*a.ux*a.v:dt*(a.ux*a.v+drift)),-.82,.82);
       a.y=clip(a.y+dt*a.uy*a.v,-.36,.38);

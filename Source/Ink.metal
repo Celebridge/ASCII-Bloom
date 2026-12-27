@@ -298,7 +298,7 @@ fragment half4 poolLetter(Canvas in [[stage_in]],constant Settings &s [[buffer(0
 
 // RGB and the index in the same 95-character atlas are generated once per
 // cell. Each screen fragment needs only one grid read and one font sample.
-struct GlassParams {float mip,gain,quiet,wake,lift,aspect,monochrome;};
+struct GlassParams {float mip,gain,quiet,wake,lift,aspect,monochrome,spring;};
 fragment half4 aquariumLetter(Canvas in [[stage_in]], texture2d<half> atlas [[texture(0)]],
                              texture2d<half,access::read> field [[texture(1)]],
                              constant GlassParams& g [[buffer(0)]]) {
@@ -316,7 +316,6 @@ fragment half4 aquariumLetter(Canvas in [[stage_in]], texture2d<half> atlas [[te
     float2 cell=(float2(k%16,k/16)+.5f+(fract(pos)-.5f)*float2(.38f,.61f))/float2(16,6);
     half glyph=atlas.sample(s,cell,level(g.mip)).r;
     half3 rgb=card.gba;
-    half3 ink=min(half3(1),rgb*2.06h+.038h);
     float edge=max(stretch.x>1.f?abs(uv.x-.5f):0.f,stretch.y>1.f?abs(uv.y-.5f):0.f);
     half veil=half(1.-.85f*smoothstep(.476f,.50f,edge));
     float clock=1.-smoothstep(.02f,.36f,abs(in.uv.x-.5f));
@@ -328,5 +327,13 @@ fragment half4 aquariumLetter(Canvas in [[stage_in]], texture2d<half> atlas [[te
         half3 tint=silver[min(4u,uint(card.a*255.h+.5h))];
         return half4(tint*mix(card.g,card.b,glyph)*gain*veil,1.h);
     }
-    return half4(mix(rgb*.44h,ink,glyph)*gain*veil,1.h);
+    half y=dot(rgb,half3(.213h,.715h,.072h));
+    half3 pigment=clamp(rgb+(rgb-half3(y))*.22h,half3(0),half3(1));
+    // Bright reflections on water and pale sand need some space
+    // between the darkest part of a cell and the white stroke within it.
+    half ground=.456h+.102h*y;
+    if(g.spring>.5f)ground=.481h+.132h*y+.214h*y*y;
+    half3 paper=pigment*ground;
+    half3 pen=min(half3(1),pigment*2.005h+.033h);
+    return half4(mix(paper,pen,glyph)*gain*veil,1.h);
 }

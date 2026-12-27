@@ -182,10 +182,11 @@
     cells[4*k+1]=byte(c.x*v);cells[4*k+2]=byte(c.y*v);cells[4*k+3]=byte(c.z*v);
   }
   #include "Glass.inc"
-  const uint8_t* render(){
+  const uint8_t* render(bool includeFish=true){
     for(int k=0;k<N;k++){occupied[k]=0;for(int c=0;c<4;c++) cells[k*4+c]=0;}
     pose();reflections();
-    trunk();fins();face();
+    GlassLight daylight;lightGlass(daylight);
+    if(includeFish){trunk();fins();face();}
     xmin=W;xmax=-1;ymin=H;ymax=-1;present=0;
     for(int j=0;j<H;j++)for(int i=0,k=j*W;i<W;i++,k++){
       if(!occupied[k])continue;
@@ -202,10 +203,10 @@
       auto p=paint(u/count,v/count,material,r);
       double coverage=clip(1.35*n/(MX*MY));
       if(material==whisker)coverage=max(.53,coverage);
-      toneCell(k,p.code,p.rgb,coverage);
+      toneCell(k,p.code,litFish(p.rgb,daylight,i,j,v/count,material),coverage);
       present++;
       if(i<xmin)xmin=i;if(i>xmax)xmax=i;if(j<ymin)ymin=j;if(j>ymax)ymax=j;
     }
-    glass();
+    glass(daylight);
     return cells;
   }

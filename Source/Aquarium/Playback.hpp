@@ -2,107 +2,30 @@
 #include "../AquaOptions.hpp"
 #include "Dragon.hpp"
 #include "Track.hpp"
+#include "Exhibit.hpp"
+#include "SpringLight.hpp"
+#include "Betta/Chamber.hpp"
+#include "Betta/Tour.hpp"
 #include <memory>
 
 namespace aquarium {
-struct Pointer {
-    double x=0,y=0,speed=0;
-    bool inside=false,moved=false;
-    void set(double u,double v,double rate){
-        if(!(u>=0 && u<=1 && v>=0 && v<=1 && rate>=0 && std::isfinite(rate))){*this={};return;}
-        *this={u,v,min(20.,rate),true,true};
-    }
-};
-
-// A small, temporary branch of the school runs the same neighbour forces
-// with extra inputs. When a visit ends, ease back onto the common route.
-// This keeps host changes, sparse snapshots and full-rate playback aligned.
-struct Interaction {
-    School live{};
-    bool pending=false;
-    double lastPoint=-1e12,knocked=-1e12;
-    void draw(School& out,Track& track,const Route& route,int id,double now,
-              AquaCue cue,Pointer pointer){
-        track.sample(out,route,id,now);
-        if(cue.scene!=int(Mode::Amber)+id)cue={};
-        if(pointer.inside&&pointer.moved)lastPoint=now;
-        if(lastPoint>now)lastPoint=-1e12;
-        double show=now-cue.show,knock=now-cue.knock;
-        const bool presenting=show>=0 && show<15;
-        const bool tapped=knock>=0 && knock<9;
-        const bool guided=now-lastPoint<11;
-        if(!presenting&&!tapped&&!guided){pending=false;return;}
-        if(!pending || live.habitatID!=id || now<live.time || now-live.time>.4){
-            double start=now;
-            if(presenting)start=min(start,cue.show);
-            if(tapped)start=min(start,cue.knock);
-            track.sample(live,route,id,start);
-            knocked=-1e12;pending=true;
-        }
-        if(pointer.inside&&pointer.moved)live.point(pointer.x,pointer.y,pointer.speed);
-        if(!pointer.inside)live.leave();
-        if(presenting)live.showTime=cue.show;
-        auto impulse=[&]{
-            if(tapped && cue.knock!=knocked && live.time+1e-8>=cue.knock){
-                live.tap();knocked=cue.knock;
-            }
-        };
-        while(live.time+1./hz<=now+1e-9){
-            impulse();live.step(1./hz);
-        }
-        // Interpolate just the displayed fraction; never feed a fractional
-        // step back into the fixed-rate simulation.
-        impulse();
-        School event=live;
-        if(now>event.time+1e-8)event.step(now-event.time);
-        const double strength=max(presenting?fade(15,8.4,show):0.,
-            tapped?fade(9,3,knock):0.,guided?fade(11,6,now-lastPoint):0.);
-        blend(out,event,strength);
-        out.shy=event.shy;out.retreat=event.retreat;out.wakes=event.wakes;
-        out.showTime=presenting?cue.show:-1e12;
-        // A finite pulse of faster current. Its derivative stays positive
-        // while it returns to the normal drift; the water never snaps back.
-        out.extraFlow=presenting && id==creek?3.8*fade(0.,5.,show)*fade(15.,5.,show):0.;
-    }
-};
-
 // Closed-form longitudinal motion keeps the long fish at the same point
 // in its turn when switching varieties or recreating a display surface.
 struct Cruise {
-    double last=-1e12,aim=0,lean=0,touch=-1e12;
-    template<int W> void draw(Dragon<W>& fish,double now,AquaCue cue,Pointer pointer){
+    // The fish patrols in its own time, even while a pointer crosses the
+    // glass. Its lean comes from the bend of the path and its tailbeat.
+    template<int W> static void draw(Dragon<W>& fish,double now){
         auto& m=fish.m;
-        double dt=clip(now-last,0.,.14);
-        if(now<last||now-last>1.){aim=lean=0;touch=-1e12;}
-        last=now;
-        if(pointer.moved&&pointer.inside&&pointer.speed>2.14&&now-touch>1.64)touch=now;
-        const double knock=cue.scene==int(Mode::Arowana)?cue.knock:-1e12;
-        double age=now-max(knock,touch);
-        const double kick=age<0||age>=8?0.:exp(-age*1.09)*fade(0,.37,age)*fade(8,6,age);
         const double phase=now*tau/12.8;
-        const double base=.304+now*(fish.half/12.8);
         m.time=now;
-        m.travel=base-.083*sin(phase)+.022*sin(.78*now)+.014*sin(1.318*now)
-                     +.124*kick*min(age,3.);
-        double u=fract(m.travel/ fish.half+.5*fish.straight/fish.half);
-        double bend=(u*fish.half-fish.straight)/fish.bend;
+        m.travel=.304+now*(fish.half/12.8)-.083*sin(phase)+.022*sin(.78*now)+.014*sin(1.318*now);
+        const double v=m.travel/fish.half+.5*fish.straight/fish.half;
+        const double bend=((v-floor(v))*fish.half-fish.straight)/fish.bend;
         const double turning=fade(-.16,.25,bend)*fade(1.26,.81,bend);
-        double approach=0;
-        if(pointer.inside){
-            auto head=fish.where(m.travel);
-            const double distance=(pointer.x-.5)*ar-head.x;
-            const double facing=distance*cos(fish.yawAt(m.travel));
-            approach=fade(-.28,.02,facing)*fade(1.08,.11,abs(distance));
-        }
-        double rise=approach*(.46-pointer.y)*.196;
-        aim+=(rise-aim)*min(1.,dt*1.62);
-        lean+=(approach-lean)*min(1.,dt*2.38);
-        m.aim=aim+.046*kick;m.pitch=1.4*(rise-aim)+.081*kick;
-        m.lean=.117*turning+.064*kick+.027*sin(.81*now)+lean*.085;
+        m.aim=m.pitch=m.excite=0;
+        m.lean=.117*turning+.027*sin(.81*now);
         m.beat=-.28+tau*(.26*now+1.67*(m.travel-.304)+.046*sin(.89*now));
-        m.excite=kick+.14*lean;
     }
-    static double fract(double a){return a-floor(a);}
 };
 
 struct Frame {
@@ -113,18 +36,25 @@ class Painter {
 public:
     virtual ~Painter()=default;
     virtual Frame draw(double seconds,AquaOptions options,AquaCue cue,Pointer pointer)=0;
+    virtual void setPlan(const Plan&){ }
+    virtual void setPlants(const Plants*){ }
+    virtual void setReef(const ReefSpace*){ }
+    virtual void setExhibit(std::shared_ptr<Exhibit>){ }
     virtual void* river(size_t& size){size=0;return nullptr;}
     virtual bool scenery(const Site*,const Route*){return false;}
 };
 template<int W> class Solo final:public Painter {
     Dragon<W> fish;
-    Cruise cruise;
+    bool assigned=false;
+    int variant=-1;
 public:
     Solo(){fish.initialize();}
-    Frame draw(double seconds,AquaOptions options,AquaCue cue,Pointer pointer) override {
+    void setPlan(const Plan& p) override {assigned=true;variant=dragonIn(p);if(variant>=0)variant-=32;}
+    Frame draw(double seconds,AquaOptions options,AquaCue,Pointer) override {
+        if(assigned)options.strain=std::max(0,variant);
         if(fish.kind!=options.strain)fish.select(options.strain);
-        cruise.draw(fish,seconds,cue,pointer);
-        return {fish.render(),W,rowsFor(W)};
+        Cruise::draw(fish,seconds);
+        return {fish.render(!assigned||variant>=0),W,rowsFor(W)};
     }
 };
 template<int W> class Landscape final:public Painter {
@@ -133,9 +63,15 @@ template<int W> class Landscape final:public Painter {
     Interaction visit;
     const Site *sites=nullptr;
     const Route *route=nullptr;
+    std::unique_ptr<RiverLight> skylight;
     int index;
 public:
-    explicit Landscape(Mode mode):index(int(mode)-int(Mode::Amber)){}
+    explicit Landscape(Mode mode):index(int(mode)-int(Mode::Amber)){
+        if(index==old)skylight=std::make_unique<RiverLight>(-.046,1.12);
+        if(index==garden)skylight=std::make_unique<RiverLight>(.073,1.07);
+        if(index==creek)skylight=std::make_unique<RiverLight>(.12,1.12);
+    }
+    void setPlants(const Plants *plants) override {tank.plants=plants;}
     bool scenery(const Site* background,const Route* checkpoints) override {
         sites=background;route=checkpoints;return sites&&route;
     }
@@ -143,6 +79,8 @@ public:
         if(!sites||!route)return {};
         visit.draw(tank,track,*route,index,seconds,cue,pointer);
         tank.detail=options.close(Mode(index+int(Mode::Amber)));
+        tank.optics=tank.detail?nullptr:skylight.get();
+        if(tank.optics)skylight->trace(seconds*(index==creek?.83:index==old?.35:.59));
         return {tank.render(sites),W,rowsFor(W)};
     }
 };
@@ -152,15 +90,14 @@ template<int W> class RiverPainter final:public Painter {
     Interaction visit;
     const Route *route=nullptr;
     River<W> bed;
-    float noise[65536];
+    RiverLight illumination;
     uint8_t kind[Tank<W>::N];
 public:
     RiverPainter(){
         uint32_t n=60812;
         auto next=[&]{n=1664525u*n+1013904223u;return double(n)/4294967296.;};
         for(auto& g:tank.grain)g=next();
-        n=90384;
-        for(auto& g:noise)g=2*next()-1;
+        tank.optics=&illumination;
     }
     void* river(size_t& size) override {size=sizeof(bed);return &bed;}
     bool scenery(const Site*,const Route* checkpoints) override {
@@ -172,21 +109,149 @@ public:
     Frame draw(double seconds,AquaOptions,AquaCue cue,Pointer pointer) override {
         if(!route)return {};
         visit.draw(tank,track,*route,haoliang,seconds,cue,pointer);
-        return {tank.haoliangFrame(bed,noise,kind),W,rowsFor(W)};
+        illumination.trace(seconds);
+        return {tank.haoliangFrame(bed,kind),W,rowsFor(W)};
     }
 };
-template<int W> std::unique_ptr<Painter> make(Mode mode){
+// A mixed community and a solo resident see the same water surface.
+// The fixed aperture is set up once per habitat, light or grid change.
+template<int W> std::unique_ptr<RiverLight> windowLight(int h,const Site* field,int lamp=-1){
+    constexpr int H=rowsFor(W);
+    const double offset=h==0?-.046:h==1?.12:h==2?.073:h==5?.078:h==6?.137:
+                        h==7?-.084:h==8?.216:h==20?.168:h==21?-.054:-.036;
+    const double spread=h==2?1.07:h==6?.74:h==8?.87:h==20?1.22:h==21?1.34:1.12;
+    const double width=lamp==0?1.6:lamp==1?.68:lamp==2?1.34:1.;
+    auto skylight=std::make_unique<RiverLight>(offset*(lamp==1?.76:1.),spread*width);
+    if(lamp>=0){
+        const float level=lamp==0?.34f:lamp==1?1.43f:1.17f;
+        for(auto& wave:skylight->waves)wave.aperture*=level;
+    }
+    if(h==6 && field){
+        // Project the floating leaves back onto the aperture. Only the
+        // flooded forest has vegetation crossing the underside of the surface.
+        for(int j=0;j<=RiverLight::nz;j++){
+            const double z=double(j)/RiverLight::nz;
+            int y=int(H*(RiverLight::back-z*RiverLight::foreshorten));
+            if(y<0)continue;
+            for(int i=0;i<=RiverLight::nx;i++){
+                const int x=std::min(W-1,i*W/RiverLight::nx);
+                int cover=0;
+                for(int dx=-2;dx<=2;dx++)
+                    if(field[W*y+std::clamp(x+dx,0,W-1)].tag)cover++;
+                skylight->waves[RiverLight::index(i,j)].aperture*=1.f-.164f*cover;
+            }
+        }
+    }
+    return skylight;
+}
+// A custom tank has a mutable stock list and an immutable composition.
+// Changing one species does not regenerate the terrain or reset a clock.
+template<int W> class Designer final:public Painter {
+    static constexpr int H=rowsFor(W);
+    Tank<W> tank;
+    std::shared_ptr<Exhibit> life;
+    const Route *current=nullptr;
+    const ReefSpace *reef=nullptr;
+    Plan plan{};
+    const Site *sites=nullptr;
+    struct RiverBed {
+        River<W> geometry;
+        RiverLight lighting;
+        uint8_t kinds[W*H];
+    };
+    std::unique_ptr<RiverBed> riverbed;
+    std::unique_ptr<RiverLight> skylight;
+    std::unique_ptr<SpringLight> spring;
+    void drawRiver(double seconds){
+        auto& a=*riverbed;
+        a.lighting.trace(seconds);
+        tank.optics=&a.lighting;
+        auto luminance=tank.rgb;
+        tank.streambed(a.geometry,luminance,a.kinds);
+        tank.shoalShadows(luminance,a.kinds);
+        // Expand in reverse. Luminance occupies the first third of rgb.
+        constexpr float palette[5][3]={{.835f,.965f,1.036f},{.978f,1.f,1.013f},
+                                      {.839f,.985f,.905f},{1.f,.91f,.794f},{1.035f,1.02f,.885f}};
+        for(int k=W*H-1;k>=0;k--){
+            int family=a.kinds[k];double intensity=clip(luminance[k]);
+            const auto& tint=palette[family==4?2:family==3?3:0];
+            double m=(family?1.25:1.53)*intensity;
+            if(!tank.symbol[k])tank.symbol[k]=pick(" .,:;-+=~!rtivoxzn0XW%#",.02+.91*pow(intensity,.7)+.053*tank.grain[k]);
+            for(int j=0;j<3;j++)tank.rgb[k*3+j]=m*tint[j];
+        }
+    }
+public:
+    void setPlan(const Plan& p)override {plan=p;tank.layout=p.habitat;}
+    void setExhibit(std::shared_ptr<Exhibit> shared)override {life=std::move(shared);}
+    void setReef(const ReefSpace* shape)override {reef=shape;}
+    void setPlants(const Plants *plants)override {tank.plants=plants;}
+    void* river(size_t& size)override{
+        riverbed=std::make_unique<RiverBed>();
+        uint32_t n=60812;
+        auto next=[&]{n=1664525u*n+1013904223u;return double(n)/4294967296.;};
+        for(auto& v:tank.grain)v=next();
+        size=sizeof(riverbed->geometry);
+        return &riverbed->geometry;
+    }
+    bool scenery(const Site* background,const Route* checkpoints)override{
+        current=checkpoints;
+        if(plan.habitat==3){
+            if(!riverbed)return false;
+            for(const auto& g:riverbed->geometry.bank.grass)
+                if(!(g.h>0 && g.h<2 && abs(g.bx)<2 && abs(g.by)<2 && abs(g.width)<1))return false;
+            return true;
+        }
+        if(sunny(plan.habitat)){
+            spring=std::make_unique<SpringLight>(plan.habitat==11);
+        }else if(plan.habitat!=4){
+            skylight=windowLight<W>(plan.habitat,background);
+            tank.optics=skylight.get();
+        }
+        sites=background;return sites!=nullptr;
+    }
+    Frame draw(double seconds,AquaOptions,AquaCue cue,Pointer pointer) override{
+        if(!sites&&!riverbed)return {};
+        if(!life)life=std::make_shared<Exhibit>();
+        life->populate(tank,plan,seconds,cue,pointer,current,reef);
+        if(riverbed) drawRiver(seconds);
+        else if(spring)spring->draw(tank,sites,seconds);
+        else {
+            if(skylight){
+                const auto flow=habitat(plan.habitat).current;
+                const double speed=flow==Current::Quiet?.35:flow==Current::Slow?.59:.83;
+                skylight->trace(seconds*speed);
+            }
+            tank.print({sites},plan.habitat);
+        }
+        if(tank.number)tank.schools();
+        life->shrimp(tank,plan,seconds);
+        return {tank.packRGB(),W,H};
+    }
+};
+#include "Betta/Portrait.inc"
+inline constexpr int backdrop(int id){
+    const int h=scape(id);
+    return h<=2?h:h==3?6:h==4?-1:h>=14?h:h+2;
+}
+template<int W> std::unique_ptr<Painter> make(Mode mode,int layout=-1){
+    if(mode==Mode::Studio){
+        if(layout==4)return std::make_unique<Solo<W>>();
+        if(bettaHabitat(layout))return std::make_unique<Portrait<W>>();
+        return std::make_unique<Designer<W>>();
+    }
     if(mode==Mode::Haoliang)return std::make_unique<RiverPainter<W>>();
     if(mode==Mode::Arowana)return std::make_unique<Solo<W>>();
     return std::make_unique<Landscape<W>>(mode);
 }
-inline std::unique_ptr<Painter> painter(Mode mode,int width){
+inline std::unique_ptr<Painter> painter(Mode mode,int width,int layout=-1){
     if(!isAquarium(mode))return {};
     switch(width){
-        case 432:return make<432>(mode);
-        case 576:return make<576>(mode);
-        case 720:return make<720>(mode);
-        case 864:return make<864>(mode);
+        case 432:return make<432>(mode,layout);
+        case 576:return make<576>(mode,layout);
+        case 720:return make<720>(mode,layout);
+        case 864:return make<864>(mode,layout);
+        case 1008:return make<1008>(mode,layout);
+        case 1152:return make<1152>(mode,layout);
         default:return {};
     }
 }

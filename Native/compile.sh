@@ -1,13 +1,14 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
+./Scripts/bake-train.sh
 target="$1/Contents"
 mkdir -p build/native "$target/MacOS" "$target/Resources"
 cp Native/Info.plist "$target/Info.plist"
-cp Source/{Ink,Paper,Dragons,Crane}.metal build/Dragons.scroll "$target/Resources/"
+cp Source/{Ink,Paper,Dragons,Crane,Nocturne,Train}.metal build/TrainCabin.rgba build/Dragons.scroll "$target/Resources/"
 mkdir -p "$target/Resources/Aquariums"
 cp build/Aquariums/*.lzfse "$target/Resources/Aquariums/"
-cp build/native/{Orbit,Kanagawa,Starry,Sunrise,Inkwell,Dragons,Crane,Amber,Creek,Garden,Arowana,Haoliang,Studio}.png Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$target/Resources/"
+cp build/native/{Orbit,Kanagawa,Starry,Sunrise,Inkwell,Dragons,Crane,Amber,Creek,Garden,Arowana,Haoliang,Studio,Train}.png Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$target/Resources/"
 if [[ -n "${BLOOM_SUNRISE_SITE:-}" ]]; then
     cp "$BLOOM_SUNRISE_SITE" "$target/Resources/SunriseSite.plist"
 elif [[ -f "$target/Resources/SunriseSite.plist" ]]; then

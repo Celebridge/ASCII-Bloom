@@ -1,14 +1,24 @@
 #pragma once
 #import <Cocoa/Cocoa.h>
 #import "Renderer.h"
+#include "Catalog.hpp"
 
 static inline NSString *BloomText(NSString *zh,NSString *en) {
     return [NSLocale.preferredLanguages.firstObject hasPrefix:@"zh"] ? zh : en;
 }
 
+static inline NSString *titleForScene(Mode mode) {
+    const auto &spec=sceneSpec(mode);
+    NSArray *en=@[@"Orbit",@"The Great Wave",@"The Starry Night",@"Impression, Sunrise",
+        @"Mid-Autumn",@"Nine Dragons",@"Paper Crane",@"Amber",@"Shallow Stream",
+        @"Green Valley",@"Arowana",@"Haoliang",@"My Aquarium",
+        @"Listening to Rain",@"Night Train",@"Blue Passage",@"Silent Snow"];
+    return BloomText(mode==Mode::Haoliang?@"濠梁":@(spec.title),en[int(mode)-2]);
+}
+
 static inline NSArray<NSString *> *densityLabels(Mode mode) {
     if(isAquarium(mode))return @[@"432",@"576",@"720",@"864",@"1008",@"1152"];
-    if(mode==Mode::Inkwell || isPaper(mode))return @[@"576",@"720",@"864",@"1008"];
+    if(mode==Mode::Inkwell || isPaper(mode) || isNocturne(mode))return @[@"576",@"720",@"864",@"1008"];
     if(mode==Mode::BlackHole)return @[@"432",@"575",@"720",@"864"];
     return @[BloomText(@"疏",@"Low"),BloomText(@"标准",@"Standard"),BloomText(@"密",@"High"),BloomText(@"极密",@"Ultra")];
 }
@@ -33,7 +43,7 @@ static inline NSString *displayTitle(Mode mode) {
     return mode==Mode::Creek?BloomText(@"水流加急",@"Quicken current"):BloomText(@"燕子展鳍",@"Show fins");
 }
 
-enum class Choice : NSInteger { Scene=1, Speed, Light, Density, Chapter, Strain, Aquarium };
+enum class Choice : NSInteger { Scene=1, Speed, Light, Density, Chapter, Strain, Aquarium, Moment };
 constexpr NSInteger choiceStride=100;
 constexpr NSInteger choiceTag(Choice kind,NSInteger index) { return NSInteger(kind)*choiceStride+index; }
 enum class AquariumAction : NSInteger { CloseUp, Show, Tap, Pointer, Edit };

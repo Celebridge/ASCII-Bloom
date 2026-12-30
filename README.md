@@ -4,15 +4,23 @@
 <h1 align="center">ASCII Bloom</h1>
 <p align="center">Animated ASCII wallpapers for the Mac desktop and Lock Screen. Every character stays in place.</p>
 <p align="center">
-  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg"><strong>Download v1.15.1 for Apple silicon</strong></a> ·
+  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.dmg"><strong>Download v1.16.4 for Apple silicon</strong></a> ·
   <a href="README.zh-CN.md">简体中文</a> ·
   <a href="#build-from-source">Build from source</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-[![Silver scad at Blue Cape, a rosetail in Spring Grove and yellow-tailed fusiliers in Coral Channel](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
+## Night Train
+
+[![Moonlit hills and warm windows seen from the train](Preview/NightTrain.jpg)](Docs/Nocturnes.md)
+
+Take a window seat in [Night Train](Docs/Nocturnes.md). Looking forward along the tracks, you can see the edge of the next seat and the curtain in the foreground. Choose **Artworks → Night Train** and use the buttons beneath the preview to see the village, the tunnel reflection or a passing train.
+
+[Watch the full 96-second loop](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/Night-Train-1080p.mp4)
 
 ## Build your own aquarium
+
+[![Silver scad at Blue Cape, a rosetail in Spring Grove and yellow-tailed fusiliers in Coral Channel](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
 
 **[Watch all 17 settings in 75 seconds](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)** · [Aquarium guide](Docs/Aquariums.md) · [Species and swimming styles (中文)](Docs/AquariumFieldGuide.md)
 
@@ -52,17 +60,17 @@ Look closely at any one character. Its position and size stay the same. As the d
 
 ## Install
 
-**[Download the arm64 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg)** · [SHA-256](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.sha256) · [Release notes](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.15.1)
+**[Download the arm64 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.dmg)** · [SHA-256](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.sha256) · [Release notes](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.16.4)
 
-Version **1.15.1 (build 36)** is for Apple silicon. The desktop app targets macOS 13 or later. The experimental wallpaper extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
+Version **1.16.4 (build 41)** is for Apple silicon. The desktop app targets macOS 13 or later. The experimental wallpaper extension uses private macOS APIs and targets macOS 26 or later. Compatibility with macOS 26 remains unverified.
 
 1. Open the disk image, drag **ASCII Bloom** to **Applications** and eject the disk image.
 2. Open **ASCII Bloom** from Applications. The desktop animation starts immediately. Click the Dock icon to reopen the controls, or use the black hole in the menu bar.
-3. To use a wallpaper on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose one of the 13 entries. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
+3. To use a wallpaper on the Lock Screen, open **System Settings → Wallpaper → ASCII Bloom** and choose one of the 14 entries. Under **Screen Saver**, select **Custom** and choose the same scene. Keep the app in Applications while it is selected.
 
 For your custom tank, choose **My Aquarium** in both places. The other 12 entries are the five presets and seven artworks.
 
-All 13 entries passed extension snapshot tests on macOS 27.3. Haoliang also ran on a 5K desktop through the system extension. The aquarium tests simulate locking and unlocking. Earlier versions of Orbit and The Starry Night were tested with a live lock and unlock on a single display.
+All 14 entries passed extension snapshot tests on macOS 27.3. Haoliang also ran on a 5K desktop through the system extension. The aquarium tests simulate locking and unlocking. Earlier versions of Orbit and The Starry Night were tested with a live lock and unlock on a single display.
 
 The build is signed locally (ad hoc) and has not been notarized by Apple. macOS may block a downloaded copy. You can [build locally](#build-from-source) without changing security settings. [Apple’s guidance on opening apps](https://support.apple.com/en-us/102445)
 

@@ -3,6 +3,7 @@
 #import "Renderer.h"
 #import "ConsoleState.h"
 #import "PlaybackAnchor.h"
+#import "NightMoments.h"
 #import "Playback.hpp"
 #import "Catalog.hpp"
 #include "Density.hpp"
@@ -47,8 +48,10 @@ static BOOL isWallpaperHost(NSXPCConnection *c) {
 
 NSArray<NSDictionary<NSString *,NSString *> *> *BloomScenes() {
     NSMutableArray *scenes=[NSMutableArray array];
-    for(const auto &spec:catalog) if(spec.poster)
-        [scenes addObject:@{@"id":@(spec.id),@"title":@(spec.title),@"poster":@(spec.poster)}];
+    for(auto mode:libraryOrder){
+        const auto &spec=sceneSpec(mode);
+        if(spec.poster)[scenes addObject:@{@"id":@(spec.id),@"title":@(spec.title),@"poster":@(spec.poster)}];
+    }
     return scenes;
 }
 static os_log_t journal;
@@ -95,6 +98,7 @@ static NSMutableDictionary *slots, *bindings;
 static BOOL asleep,locked,paused,hideInkButterfly;
 static float light=1;
 static Density densities;
+static NightOffsets nightOffsets;
 static int wavePercent=defaultWavePercent, dragonPanel=defaultDragon;
 static Playback transport;
 static AquaOptions aquariumOptions;
@@ -152,6 +156,7 @@ static const double interval=1./24;
 @end
 @implementation OrbitSurface {
     const SceneSpec *_scene;
+    NightOffsets _pickerOffsets;
     Playback _mood;
     ninth::Cadence _cadence;
     double _last;
@@ -213,10 +218,14 @@ static const double interval=1./24;
 }
 - (void)apply:(NSDictionary *)info {
     if(info[@"scene"]) for(const auto &spec:catalog) {
-        if(spec.poster && [info[@"scene"] isEqual:@(spec.id)]) {
+        if(inLibrary(spec.mode) && spec.poster && [info[@"scene"] isEqual:@(spec.id)]) {
             if(_scene!=&spec) {
                 os_log(journal,"scene=%{public}s preview=%d",spec.id,_preview);
                 [self clearAquariumPointer];
+                // Start an independent picker preview on a recognisable
+                // moment, even during the long open-water interval.
+                if(_preview && isNocturne(spec.mode))
+                    _pickerOffsets.seek(spec.mode,transport.cursor(CACurrentMediaTime()),0);
             }
             _scene=&spec;
         }
@@ -307,6 +316,8 @@ static const double interval=1./24;
     _renderer.wavePercent=wavePercent;
     _renderer.dragonPanel=dragonPanel;
     auto frame=transport.frame(now,_scene->period);
+    if(isNocturne(_scene->mode))
+        frame.seconds=(_preview?_pickerOffsets:nightOffsets).seconds(_scene->mode,transport.cursor(now));
     if(_scene->mode==Mode::Inkwell){
         auto f=_preview?ink::Frame{84,0,0,0}:inkSession.frame(now);
         frame.seconds=f.pen;
@@ -507,8 +518,9 @@ static void beginObserving() {
     // A new lock-screen host may start before the controller replies.
     // Keep the last playing speed, never a temporary pause.
     NSInteger cols=[defaults integerForKey:@"inkColumns"];
+    nightOffsets.restore([defaults objectForKey:nightOffsetsKey]);
     NSInteger packed=[defaults integerForKey:@"sceneDensities"];
-    if([defaults objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)densities.bits=unsigned(packed);
+    if([defaults objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)densities.bits=packed;
     else if(cols==576||cols==720||cols==864||cols==1008)densities.set(Mode::Inkwell,int(cols-576)/144);
     double saved=[defaults doubleForKey:@"playbackRate"];
     if(saved==.5 || saved==1 || saved==1.5){
@@ -575,13 +587,16 @@ static void beginObserving() {
         const auto &[base,anchor,rate,lum,strength,columns,hidden,chapter,bits,aquariumBits,cue,fields,studioWire,studio]=packet;
         BOOL butterflyChanged=fields>=8 && hideInkButterfly!=BOOL(hidden);
         transport.sync(base,anchor,rate);
+        if(nightOffsets.restore(n.userInfo[nightOffsetsKey]) &&
+           ![nightOffsets.record() isEqual:[defaults objectForKey:nightOffsetsKey]])
+            [defaults setObject:nightOffsets.record() forKey:nightOffsetsKey];
         savePlaybackAnchor(defaults,base,anchor,rate);
         inkSession.speed(now,rate);
         if(rate==0&&fabs(base-78)<.001)inkSession.hold(now);
-        if(fields>=7)densities.bits=static_cast<unsigned>(bits);
+        if(fields>=7)densities.bits=bits;
         else if(fields==6 && (columns==576||columns==720||columns==864||columns==1008))
             densities.set(Mode::Inkwell,(columns-576)/144);
-        if([defaults integerForKey:@"sceneDensities"]!=densities.bits || ![defaults objectForKey:@"sceneDensities"])
+        if([defaults integerForKey:@"sceneDensities"]!=NSInteger(densities.bits) || ![defaults objectForKey:@"sceneDensities"])
             [defaults setInteger:densities.bits forKey:@"sceneDensities"];
         if(fields>=5 && strength!=wavePercent) {
             wavePercent=strength;
@@ -782,7 +797,10 @@ int BloomProbe(id catalog) {
     id snap=[s snapshot];
     if(!snap) return 4;
     NSLog(@"context %@ snapshot %@, Metal draws=%lu",NSStringFromClass([s.remote class]),NSStringFromClass([snap class]),(unsigned long)s.renderer.draws);
-    if(s.renderer.draws<2 || BloomScenes().count!=13 || BloomScenes().count!=std::size(::catalog))return 5;
+    if(s.renderer.draws<2 || BloomScenes().count!=14 || BloomScenes().count!=std::size(libraryOrder))return 5;
+    NSArray *identifiers=[BloomScenes() valueForKey:@"id"];
+    for(const auto &spec: ::catalog)
+        if([identifiers containsObject:@(spec.id)]!=inLibrary(spec.mode))return 55;
     [s apply:@{@"presentationMode":@"default",@"activityState":@"active"}];
     [s draw];
     if(!s.canReportDesktop)return 27;
@@ -824,6 +842,13 @@ int BloomProbe(id catalog) {
         [s apply:@{@"scene":@"crane",@"presentationMode":stage}];
         if(![s snapshot])return 17;
     }
+    for(const auto &spec: ::catalog)if(inLibrary(spec.mode) && isNocturne(spec.mode)){
+        for(NSString *stage in @[@"idle",@"locked",@"default"]){
+            [s apply:@{@"scene":@(spec.id),@"presentationMode":stage}];
+            if(s.sceneMode!=spec.mode || ![s snapshot])return 53;
+        }
+    }
+    NSLog(@"Night Train verified in idle, locked and desktop presentations");
 
     NSArray<NSString *> *legacy=@[@"78",@"100000",@"0.5",@"1",@"25",@"864",@"3",@"0",@"7"];
     for(NSUInteger count=4;count<=legacy.count;count++) {
@@ -831,11 +856,12 @@ int BloomProbe(id catalog) {
         NSString *message=[[legacy subarrayWithRange:NSMakeRange(0,count)] componentsJoinedByString:@","];
         if(!packet.read(message,100000) || packet.fields!=int(count)) return 18;
     }
-    // The Haoliang high-density flag occupies the unsigned top bit.
+    // The 32-bit aquarium word is preserved beneath four more pairs of bits.
     // Reject a wider value instead of silently wrapping into a legacy grid.
     TransportPacket top;
     if(!top.read(@"78,100000,0.5,1,25,864,4294967295",100000) || top.bits!=UINT32_MAX)return 47;
-    for(NSString *bad in @[@"78,100000,0.5,1,25,864,4294967296",@"78,100000,0.5,1,25,864,-1"]){
+    if(!top.read(@"78,100000,0.5,1,25,864,1099511627775",100000) || top.bits!=Density::limit-1)return 52;
+    for(NSString *bad in @[@"78,100000,0.5,1,25,864,1099511627776",@"78,100000,0.5,1,25,864,-1"]){
         TransportPacket invalid;
         if(invalid.read(bad,100000))return 48;
     }
@@ -888,6 +914,11 @@ int BloomProbe(id catalog) {
     const std::string initialStudio=aquarium::encode(aquarium::recommended(7));
     if(s.sceneMode!=Mode::Studio || ![s snapshot] || aquarium::encode(s.renderer.studioPlan)!=initialStudio) return 32;
     OrbitSurface *picker=[[OrbitSurface alloc] initWithRequest:@{@"width":@576,@"height":@324,@"scale":@1,@"preview":@YES}];
+    for(const auto &spec: ::catalog)if(inLibrary(spec.mode) && isNocturne(spec.mode)){
+        [picker apply:@{@"scene":@(spec.id),@"preview":@YES}];
+        double t=[picker sampleAt:CACurrentMediaTime()].seconds;
+        if(fabs(t-nightMoments[nightIndex(spec.mode)][0].time)>.1 || ![picker snapshot])return 54;
+    }
     [picker apply:@{@"scene":@"studio",@"presentationMode":@"default",@"preview":@YES}];
     if(!picker.remote || picker.acceptsAquariumPointer || ![picker snapshot] ||
        aquarium::encode(picker.renderer.studioPlan)!=initialStudio) return 33;
@@ -970,7 +1001,7 @@ int BloomProbe(id catalog) {
 
     [s apply:@{@"scene":@"orbit",@"presentationMode":@"default"}];
     if(![s snapshot])return 8;
-    NSLog(@"All thirteen picker entries and scene snapshots verified, including nine dragon chapters and My Aquarium");
+    NSLog(@"All fourteen picker entries verified, including Night Train, nine dragon chapters and My Aquarium");
     NSLog(@"Legacy transport, double-precision aquarium clock and aquarium pointer gating verified");
     NSLog(@"Published Studio design reaches existing desktop, Lock Screen and picker surfaces; invalid and old plans are ignored");
     return 0;

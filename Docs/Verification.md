@@ -11,12 +11,14 @@
 ./Tests/grid.sh
 ./Tests/native.sh
 ./Tests/paper.sh
+./Tests/nocturnes.sh
 ./Tests/surge.sh
 ./Tests/handoff.sh
 codesign --verify --deep --strict --verbose=2 "ASCII Bloom.app"
 pluginkit -mAv -p com.apple.wallpaper -i local.asciibloom.wallpaper.orbit
 ```
 
+- [nocturnes.sh](../Tests/nocturnes.sh) 检验《夜行列车》的四档网格、字形编号、时间回绕、首尾帧变化、亮度、锁屏明暗、片段取样、宽窄画幅和切回重绘。另见[片段与导出](Nocturnes.md)。
 - [aquariums.sh](../Tests/aquariums.sh) 在五座预设缸和自选缸里检验六档密度、切换、暂停、重新定位、激活与悬停、敲击、光线、唤醒和不同比例。另见[水族缸渲染与测试](Aquariums.md)。
 - [studio.sh](../Tests/studio.sh) 覆盖 17 处造景的 22 份布置、49 个鱼虾条目、老存档和斗鱼构图与灯光、物种准入、草稿重开、清空、撤销、首次应用、未启用的养护接口、转向连续性和四档字符水面的折射。22 个方案各验六档字符密度，斗鱼另验大时间值下的动作连续性，晴汀、林泉分别抽查水面、水中与底砂亮纹。窗口测试使用隐藏视图，实际 Metal 渲染另由 aquariums.sh 检查。
 - [ReefVolumeTests.cpp](../Tests/ReefVolumeTests.cpp) 检查石拱下的通道、薄枝、前后两层之间的空间和距离梯度。[ReefInkTests.cpp](../Tests/ReefInkTests.cpp) 检查近处的鱼、后方的鱼和只遮半格的鱼鳍。
@@ -69,7 +71,7 @@ BLOOM_STAGES=1 build/preview Preview/Transitions.gif 960 540 0 2
 
 ### 字符密度与《中秋帖》
 
-- 在控制窗口依次给 13 个场景选择不同密度，切换场景、退出并重新打开应用，确认各自的档位已保存。将同一幅作品设为系统墙纸和屏保，核对系统扩展和预览。场景编号 0 和 1 已退役，旧配置回退到黑洞。
+- 在控制窗口依次给 14 个场景选择不同密度，切换场景、退出并重新打开应用，确认各自的档位已保存。将同一幅作品设为系统墙纸和屏保，核对系统扩展和预览。场景编号 0 和 1 已退役，旧配置回退到黑洞。
 - `BLOOM_DENSITY=3 build/preview build/dense.png 1920 1080 10 4` 可检查《星月夜》最高密度。四档依次为 0 到 3。用 `./Tests/grid.sh` 对比绘制路径，用 `./Tests/surge.sh` 检查冲洗中重新创建图层时的画面。
 - `build/preview build/ink.png 1920 1080 78 6` 可检查全卷。设置 `BLOOM_STAGES=1` 和 `BLOOM_PARTIAL=1` 可排练半卷时锁屏和提前解锁。
 

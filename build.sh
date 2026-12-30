@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+./Scripts/bake-train.sh
 mkdir -p build
 ./Scripts/bake-scroll.sh
 ./Scripts/bake-aquariums.sh
@@ -31,7 +32,7 @@ app="${BLOOM_OUTPUT:-ASCII Bloom.app}/Contents"
 mkdir -p "$app/MacOS" "$app/Resources"
 compile Source/App.mm Source/Controls.mm Source/Studio.mm -framework ServiceManagement -o "$app/MacOS/ASCIIBloom"
 cp Source/Info.plist "$app/"
-cp Source/{Ink,Paper,Dragons,Crane}.metal build/Dragons.scroll Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$app/Resources/"
+cp Source/{Ink,Paper,Dragons,Crane,Nocturne,Train}.metal build/TrainCabin.rgba build/Dragons.scroll Assets/Kanagawa/DP130155.jpg Assets/Starry/StarryNight.jpg Assets/Starry/StarryWide.png Assets/Sunrise/Impression.jpg Assets/Inkwell/*.ink Assets/Inkwell/Pool.bin ARTWORKS.md "$app/Resources/"
 if [[ -n "${BLOOM_SUNRISE_SITE:-}" ]]; then
     cp "$BLOOM_SUNRISE_SITE" "$app/Resources/SunriseSite.plist"
 elif [[ -f "$app/Resources/SunriseSite.plist" ]]; then
@@ -51,7 +52,7 @@ cp build/OrbitTemplate.png build/OrbitTemplate@2x.png "$app/Resources/"
 cp LICENSE THIRD_PARTY_NOTICES.md "$app/Resources/"
 ./Scripts/bake-gallery.sh
 mkdir -p "$app/Resources/Gallery"
-cp build/native/{Orbit,Kanagawa,Starry,Sunrise,Inkwell,Dragons,Crane,Amber,Creek,Garden,Arowana,Haoliang,Studio}.png "$app/Resources/Gallery/"
+cp build/native/{Orbit,Kanagawa,Starry,Sunrise,Inkwell,Dragons,Crane,Amber,Creek,Garden,Arowana,Haoliang,Studio,Train}.png "$app/Resources/Gallery/"
 if [[ "${BLOOM_NATIVE:-1}" == 1 ]]; then
     Native/compile.sh "$app/Extensions/BloomOrbit.appex"
 elif [[ -e "$app/Extensions/BloomOrbit.appex" ]]; then

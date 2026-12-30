@@ -32,6 +32,10 @@
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells;
 #endif
+#ifdef BLOOM_NIGHT_TEST
+- (id<MTLTexture>)testNightCells;
+- (id<MTLTexture>)testCabinMaterial;
+#endif
 #ifdef BLOOM_METRICS
 @property(nonatomic,readonly) double lastGPUTime;
 #endif

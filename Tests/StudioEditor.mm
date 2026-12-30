@@ -211,7 +211,7 @@ static void checkCanvasEvents(BloomControls *panel){
     [glass mouseExited:event(NSEventTypeMouseMoved,1.02,.31,8.031)];
     puts("Preview received the drag at 24 Hz, raised a single wake, tapped locally, and re-entered without a flick");
 }
-static void clickPoster(BloomControls *panel,StudioTile *tile,NSPoint spot,int eventNumber){
+static void clickPoster(BloomControls *panel,NSView *tile,NSPoint spot,int eventNumber){
     NSPoint point=[tile convertPoint:NSMakePoint(spot.x*NSWidth(tile.bounds),spot.y*NSHeight(tile.bounds)) toView:nil];
     auto event=[&](NSEventType kind){
         return [NSEvent mouseEventWithType:kind location:point modifierFlags:0
@@ -221,6 +221,45 @@ static void clickPoster(BloomControls *panel,StudioTile *tile,NSPoint spot,int e
     NSEvent *down=event(NSEventTypeLeftMouseDown);
     [NSApp postEvent:event(NSEventTypeLeftMouseUp) atStart:YES];
     [tile mouseDown:down];
+}
+static void checkNightControls(BloomControls *panel){
+    assert(!panel.isVisible && !panel.isEditingTank);
+    NSArray<BloomEntry *> *entries=[panel valueForKey:@"entries"];
+    NSSegmentedControl *moments=[panel valueForKey:@"moments"];
+    NSScrollView *shelf=[panel valueForKey:@"collection"];
+    __block NSInteger chosen=0;
+    panel.choose=^(NSInteger tag){chosen=tag;};
+    int serial=430;
+    for(NSSize size:{NSMakeSize(828,552),NSMakeSize(1040,700),NSMakeSize(1280,890)}){
+        [panel setContentSize:size];
+        [panel.contentView layoutSubtreeIfNeeded];
+        assert(entries.count==std::size(libraryOrder));
+        for(NSUInteger j=0;j<entries.count;j++){
+            Mode m=libraryOrder[j];
+            [panel setDensity:1 forMode:m];
+            [panel updateMode:m speed:1 light:1 paused:YES native:NO];
+            BloomEntry *entry=entries[j];
+            assert(entry.tag==choiceTag(Choice::Scene,int(m)));
+            assert(entry.state==NSControlStateValueOn && !entry.hidden);
+            assert(entry.editor==(m==Mode::Studio));
+            assert(NSIntersectsRect(shelf.documentVisibleRect,entry.frame));
+            for(BloomEntry *other in entries)if(other!=entry)assert(!NSIntersectsRect(other.frame,entry.frame));
+            assert(moments.hidden==!isNocturne(m));
+            if(!isNocturne(m))continue;
+            assert(moments.segmentCount==3 && NSWidth(moments.frame)>=340);
+            chosen=0;
+            clickPoster(panel,entry,NSMakePoint(.17,.35),serial++);
+            assert(chosen==choiceTag(Choice::Scene,int(m)));
+            for(int i=0;i<3;i++){
+                assert([moments labelForSegment:i].length>0);
+                chosen=0;
+                clickPoster(panel,moments,NSMakePoint((i+.5)/3.,.5),serial++);
+                assert(chosen==choiceTag(Choice::Moment,i));
+            }
+        }
+    }
+    panel.choose=nil;
+    puts("OK: 14 sidebar rows, Night Train and three moment buttons at three window sizes");
 }
 static void pressPosterArrow(StudioTile *tile,unichar arrow){
     NSString *characters=[NSString stringWithCharacters:&arrow length:1];
@@ -685,7 +724,8 @@ int main(){@autoreleasepool {
     assert(!panel.isEditingTank && !studio.window && panel.contentView==home && returns==1);
     [panel showEditor:studio];[panel cancelOperation:nil];
     assert(panel.contentView==home && returns==2);
-    assert([panel valueForKey:@"entries"] && [[panel valueForKey:@"entries"] count]==13);
+    assert([panel valueForKey:@"entries"] && [[panel valueForKey:@"entries"] count]==14);
+    checkNightControls(panel);
     [panel showEditor:studio];
     NSEvent *key=[NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:0
         timestamp:0 windowNumber:panel.windowNumber context:nil characters:@"\033" charactersIgnoringModifiers:@"\033"

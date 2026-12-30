@@ -2,15 +2,23 @@
 <h1 align="center">ASCII Bloom</h1>
 <p align="center">Mac 桌面与锁屏动态墙纸。鱼穿过水草，光掠过纸翼，字符留在原地。</p>
 <p align="center">
-  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg"><strong>下载 v1.15.1 · Apple 芯片版</strong></a> ·
+  <a href="https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.dmg"><strong>下载 v1.16.4 · Apple 芯片版</strong></a> ·
   <a href="README.md">English</a> ·
   <a href="#从源码编译">从源码编译</a> ·
   <a href="LICENSE">MIT</a>
 </p>
 
-[![蓝水岬的银色鱼群、林泉的绣球斗鱼和珊瑚水道的黄蓝背梅鲷](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
+## 夜行列车
+
+[![从列车窗边望向月下远山和沿途灯火](Preview/NightTrain.jpg)](Docs/Nocturnes.md)
+
+在 **1.16.4** 的「作品」中打开[夜行列车](Docs/Nocturnes.md)。坐在窗边，朝车头方向斜看，窗台和铁轨一同向远处收拢。画面下方可以直接跳到沿途灯火、隧道倒影和会车。
+
+[观看 96 秒完整循环](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/Night-Train-1080p.mp4)
 
 ## 我的鱼缸
+
+[![蓝水岬的银色鱼群、林泉的绣球斗鱼和珊瑚水道的黄蓝背梅鲷](Preview/My-Aquarium.webp)](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)
 
 **[75 秒看完 17 处造景](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/My-Aquarium-1080p.mp4)** · [开始布置](Docs/Aquariums.md) · [鱼种与游姿观察手册](Docs/AquariumFieldGuide.md)
 
@@ -50,17 +58,17 @@
 
 ## 安装与启用
 
-**[下载 Apple 芯片版 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.dmg)** · [SHA-256 校验文件](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.15.1/ASCII-Bloom-1.15.1-arm64.sha256) · [更新说明](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.15.1)
+**[下载 Apple 芯片版 DMG](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.dmg)** · [SHA-256 校验文件](https://github.com/Celebridge/ASCII-Bloom/releases/download/v1.16.4/ASCII-Bloom-1.16.4-arm64.sha256) · [更新说明](https://github.com/Celebridge/ASCII-Bloom/releases/tag/v1.16.4)
 
-**v1.15.1（构建 36）** 适用于 Apple 芯片 Mac。桌面应用的最低系统版本为 macOS 13。实验性墙纸扩展依赖 macOS 私有接口，面向 macOS 26 及以上版本，尚未在 macOS 26 上实测。
+**v1.16.4（构建 41）** 适用于 Apple 芯片 Mac。桌面应用的最低系统版本为 macOS 13。实验性墙纸扩展依赖 macOS 私有接口，面向 macOS 26 及以上版本，尚未在 macOS 26 上实测。
 
 1. 打开磁盘映像，把 **ASCII Bloom** 拖到 **Applications**，然后推出磁盘映像。
 2. 从「应用程序」打开应用，桌面即可播放。点 Dock 图标重新打开控制窗口，也可以点菜单栏中的小黑洞。
-3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」从 13 个入口中选一个。再点「屏幕保护程序 → 自定义」，选择同一场景。使用期间请把应用留在「应用程序」中。
+3. 若要在锁屏播放，前往「系统设置 → 墙纸 → ASCII Bloom」从 14 个入口中选一个。再点「屏幕保护程序 → 自定义」，选择同一场景。使用期间请把应用留在「应用程序」中。
 
 要在锁屏继续欣赏自选缸，请在这两处都选「我的鱼缸」。其余 12 个入口对应五座预设缸和七幅作品。
 
-13 个入口都在 macOS 27.3 上通过了系统扩展快照测试。《濠梁》也已在 5K 桌面上通过系统扩展播放。水族馆的锁屏与解锁采用模拟测试，早期版本的黑洞和《星月夜》曾在单台显示器上实测锁屏与解锁。
+14 个入口都在 macOS 27.3 上通过了系统扩展快照测试。《濠梁》也已在 5K 桌面上通过系统扩展播放。水族馆的锁屏与解锁采用模拟测试，早期版本的黑洞和《星月夜》曾在单台显示器上实测锁屏与解锁。
 
 当前安装包使用本地签名，未经 Apple 公证。系统可能阻止下载版运行。可以保留系统安全设置，按下方说明在本机编译。[Apple 的说明](https://support.apple.com/zh-cn/102445)
 

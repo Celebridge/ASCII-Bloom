@@ -1,5 +1,11 @@
 # Artwork sources · 美术作品来源
 
+## Night Train · 夜行列车
+
+The source for Night Train is [River Bend](Assets/Train/RiverBend.png), an original 2D background generated with the built-in image tool from [text alone](Assets/Train/RiverBend.prompt.txt). The character renderer samples separate carriage, mountain, riverbank and grass layers. Water, glints, track movement, tunnels and the passing train are animated in Metal.
+
+《夜行列车》采用纯文字生成的二维背景画《月夜河湾》。构建时从原画分出车厢、远山、河岸与草丛。水波、倒影、轨道、隧道和会车由场景代码实时计算。
+
 ## Aquarium studio · 水族馆
 
 The five new layouts are original programs, drawn with fixed character cells. We studied the intersecting slopes in [ADA’s Iwagumi notes](https://www.adana.co.jp/en/aquajournal/suikeiwords01/), the planted rocks in [Geoffrey Defaye’s layout](https://showcase.aquatic-gardeners.org/2014/show124.html), and the layers of submerged roots in [Wang Peng’s biotope](https://showcase.aquatic-gardeners.org/2019/show563.html). Reef silhouettes draw on the tiered colonies in [MantisReef’s peninsula](https://www.reef2reef.com/ams/reef-of-the-month-february-2023-mantisreefs-amazing-peninsula-reef.911/), the passage below [a shallow reef](https://www.nano-reef.com/gallery/image/42953-mikeymikemikes-shallow-reef-iwagumi-sps-edition-july-update-after-the-great-tank-spill-of-2016/) and the low coastal planting in [Brad908’s tank](https://www.nano-reef.com/featured/2016/brad908-r114/). Reference photos remain with their respective owners. No photo pixels are used in these layouts.

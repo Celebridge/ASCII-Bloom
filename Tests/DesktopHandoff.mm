@@ -34,6 +34,24 @@ static NSMenuItem *findTag(NSMenu *menu,NSInteger tag){
 int main(){@autoreleasepool {
     [NSApplication sharedApplication];
     {
+        NightOffsets a,b;
+        double cursor=10123456.1234;
+        for(const auto &scene:catalog)if(isNocturne(scene.mode)){
+            for(int i=0;i<3;i++){
+                auto previous=a;
+                a.seek(scene.mode,cursor,i);
+                assert(b.restore(a.record()));
+                assert(fabs(b.seconds(scene.mode,cursor)-nightMoments[nightIndex(scene.mode)][i].time)<.0001);
+                assert(fabs(b.seconds(scene.mode,cursor+scene.period+.25)-b.seconds(scene.mode,cursor)-.25)<.0001);
+                for(const auto &other:catalog)if(isNocturne(other.mode)&&other.mode!=scene.mode)
+                    assert(b.seconds(other.mode,cursor)==previous.seconds(other.mode,cursor));
+            }
+        }
+        assert(!b.restore(@[@0,@0,@"string",@0]) && !b.restore(@[@0,@0,@0,@120]));
+        assert(!b.restore(@[@0,@0,@(NAN),@0]) && [b.record() isEqual:a.record()]);
+        puts("OK: 12 independent nocturne cues, host sync, long uptime and invalid offsets");
+    }
+    {
         Bloom *player=[Bloom new];
         [player setValue:@YES forKey:@"testing"];
         PanelActivity *panel=[PanelActivity new];
@@ -88,7 +106,15 @@ int main(){@autoreleasepool {
     NSMenuItem *fast=choice(Choice::Speed,2), *soft=choice(Choice::Light,0);
     [b change:fast];
     [b change:soft];
-    for(const auto &spec:catalog){
+    for(auto deferred:{Mode::Rain,Mode::Whale,Mode::Snow}){
+        assert(!findTag(menu,choiceTag(Choice::Scene,int(deferred))));
+        NSMenuItem *stale=[NSMenuItem new];stale.tag=choiceTag(Choice::Scene,int(deferred));
+        NSNumber *before=[b valueForKey:@"mode"];
+        [b change:stale];
+        assert([[b valueForKey:@"mode"] isEqual:before]);
+    }
+    for(auto mode:libraryOrder){
+        const auto &spec=sceneSpec(mode);
         if(spec.mode==Mode::Studio){
             // Until a design is applied, the saved command is inert.
             NSNumber *before=[b valueForKey:@"mode"];
@@ -101,9 +127,9 @@ int main(){@autoreleasepool {
         assert(fast.state==NSControlStateValueOn && soft.state==NSControlStateValueOn);
         assert(aquariumControls.hidden==!isAquarium(spec.mode));
         assert(varieties.hidden==(spec.mode!=Mode::Arowana));
-        for(const auto &other:catalog){
-            NSControlStateValue state=other.mode==spec.mode?NSControlStateValueOn:NSControlStateValueOff;
-            assert(choice(Choice::Scene,int(other.mode)).state==state);
+        for(auto other:libraryOrder){
+            NSControlStateValue state=other==spec.mode?NSControlStateValueOn:NSControlStateValueOff;
+            assert(choice(Choice::Scene,int(other)).state==state);
         }
         if(isAquarium(spec.mode)){
             for(int i=0;i<Density::aquariumLevels;i++){
@@ -151,7 +177,7 @@ int main(){@autoreleasepool {
     [b change:tap];
     [b change:pointer];
     assert(pointer.state==NSControlStateValueOn);
-    puts("OK: thirteen scene choices, independent speed and density, aquarium close-up, display, tap, pointer and variety");
+    puts("OK: fourteen scene choices, no shelved entries, independent speed and density, aquarium controls");
 
     RecordingBloom *studio=[RecordingBloom new];
     studio.packets=[NSMutableArray new];

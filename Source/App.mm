@@ -9,6 +9,7 @@
 #include <climits>
 #include "Playback.hpp"
 #import "PlaybackAnchor.h"
+#import "NightMoments.h"
 #include "Catalog.hpp"
 #import <os/log.h>
 #include "Density.hpp"
@@ -43,6 +44,7 @@
     NSMutableArray<DesktopWindow *> *_windows;
     NSTimer *_timer,*_poll,*_readyReply;
     Playback _clock;
+    NightOffsets _nights;
     ink::Session _ink;
     ninth::Passage _visitor;
     lens::Flight _flight;
@@ -102,8 +104,9 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     _dragonPanel=_testing?defaultDragon:scroll::select(int([prefs integerForKey:@"dragonPanel"]));
     _hideInkButterfly=!_testing && [prefs boolForKey:@"hideInkButterfly"];
     if(!_testing){
+        _nights.restore([prefs objectForKey:nightOffsetsKey]);
         NSInteger packed=[prefs integerForKey:@"sceneDensities"];
-        if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=unsigned(packed);
+        if([prefs objectForKey:@"sceneDensities"] && packed>=0 && packed<Density::limit)_density.bits=packed;
         else if([prefs objectForKey:@"inkIndex"])_density.set(Mode::Inkwell,int([prefs integerForKey:@"inkIndex"]));
         NSInteger aquaOptions=[prefs integerForKey:@"aquariumOptions"];
         if(aquaOptions>=0 && aquaOptions<=UINT_MAX)_aquarium=AquaOptions::decode(unsigned(aquaOptions));
@@ -114,6 +117,7 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     _speed=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"tempo"],0,2);
     _brightness=_testing?1:std::clamp<NSInteger>([prefs integerForKey:@"light"],0,2);
     _mode=restoredMode(int([prefs integerForKey:@"scene"]));
+    if(!inLibrary(_mode))_mode=Mode::BlackHole;
     if(!_testing && int(_mode)!=[prefs integerForKey:@"scene"])[prefs setInteger:int(_mode) forKey:@"scene"];
     if(_testing || [NSProcessInfo.processInfo.arguments containsObject:@"--black-hole"])
         _mode=Mode::BlackHole;
@@ -328,11 +332,10 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     [menu addItem:NSMenuItem.separatorItem];
     _artworks=[self item:BloomText(@"作品",@"Artworks") action:NULL tag:0 menu:menu];
     _artworks.submenu=[NSMenu new];
-    NSArray *artTitles=@[BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale"),BloomText(@"神奈川冲浪里",@"The Great Wave"),
-        BloomText(@"星月夜",@"The Starry Night"),BloomText(@"日出·印象",@"Impression, Sunrise"),BloomText(@"中秋帖",@"Mid-Autumn"),
-        BloomText(@"九龙图",@"Nine Dragons"),BloomText(@"纸鹤",@"Paper Crane")];
-    for(NSUInteger i=0;i<artTitles.count;i++)
-        [self item:artTitles[i] action:@selector(change:) tag:choiceTag(Choice::Scene,int(Mode::BlackHole)+i) menu:_artworks.submenu];
+    for(Mode mode:libraryOrder)if(!isAquarium(mode)){
+        NSString *title=mode==Mode::BlackHole?BloomText(@"黑洞 · 灰阶",@"Orbit · Grayscale"):titleForScene(mode);
+        [self item:title action:@selector(change:) tag:choiceTag(Choice::Scene,int(mode)) menu:_artworks.submenu];
+    }
     _aquariums=[self item:BloomText(@"水族馆",@"Aquariums") action:NULL tag:0 menu:menu];
     _aquariums.submenu=[NSMenu new];
     NSArray *tanks=aquariumTitles();
@@ -421,6 +424,10 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     [self leaveAquarium];
     _aquaCue={};
     _mode=mode;
+    if(isNocturne(mode)){
+        _nights.seek(mode,_clock.cursor(CACurrentMediaTime()),0);
+        if(!_testing)[NSUserDefaults.standardUserDefaults setObject:_nights.record() forKey:nightOffsetsKey];
+    }
 }
 - (void)playSavedAquarium:(id)sender {
     if(!_hasPublishedStudio)return;
@@ -481,7 +488,7 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     NSInteger index=item.tag%choiceStride;
     switch(Choice(item.tag/choiceStride)) {
         case Choice::Scene:
-            if(index!=int(restoredMode(int(index))))return;
+            if(!inLibrary(Mode(index)))return;
             if(index==int(Mode::Studio)) {
                 [self syncPanel];
                 [self showStudio:nil];
@@ -489,6 +496,13 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
             }
             [self selectScene:Mode(index)];
             break;
+        case Choice::Moment:
+            if(!isNocturne(_mode) || index<0 || index>=3)return;
+            _nights.seek(_mode,_clock.cursor(CACurrentMediaTime()),int(index));
+            if(!_testing)[NSUserDefaults.standardUserDefaults setObject:_nights.record() forKey:nightOffsetsKey];
+            [self pushPlayback];
+            [self paint:YES];
+            return;
         case Choice::Speed: _speed=std::clamp<NSInteger>(index,0,2); break;
         case Choice::Light: _brightness=std::clamp<NSInteger>(index,0,2); break;
         case Choice::Density:
@@ -577,13 +591,14 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
 - (void)sendReadyReply:(NSTimer *)timer { [self pushPlayback]; }
 - (void)postPlaybackValues:(NSString *)values {
     if(!_paused && !_testing)savePlaybackAnchor(NSUserDefaults.standardUserDefaults,_clock.cursor(_lastPush),_lastPush,speeds[_speed]);
-    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport" object:values userInfo:nil deliverImmediately:YES];
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"local.asciibloom.wallpaper.transport"
+        object:values userInfo:@{nightOffsetsKey:_nights.record()} deliverImmediately:YES];
 }
 - (void)pushPlayback {
     [_readyReply invalidate]; _readyReply=nil;
     if(_testing) return;
     double now=CACurrentMediaTime(); _lastPush=now;
-    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%u,%d,%ld,%u,%d,%.9f,%.9f",
+    NSString *values=[NSString stringWithFormat:@"%.9f,%.9f,%.2f,%.2f,%ld,%ld,%llu,%d,%ld,%u,%d,%.9f,%.9f",
         _clock.cursor(now),now,_paused?0.:double(speeds[_speed]),double(lights[_brightness]),(long)_wavePercent,
         (long)_density.inkColumns(),_density.bits,int(_hideInkButterfly),(long)_dragonPanel,
         _aquarium.packed(),_aquaCue.scene,_aquaCue.show,_aquaCue.knock];
@@ -671,7 +686,7 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
         selected=YES;
         NSData *data=choice[@"Configuration"];
         if([data isKindOfClass:NSData.class]) for(const auto &spec:catalog) {
-            if(spec.poster && [data isEqual:[@(spec.id) dataUsingEncoding:NSUTF8StringEncoding]])
+            if(inLibrary(spec.mode) && spec.poster && [data isEqual:[@(spec.id) dataUsingEncoding:NSUTF8StringEncoding]])
                 chosen=spec.mode;
         }
     }
@@ -772,6 +787,7 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
     if(_asleep || (tank && _ink.locked())) return;
     double now=CACurrentMediaTime(), mediaTime=_clock.cursor(now);
     float instant=tank?float(mediaTime):_clock.frame(now,scenePeriod(_mode)).seconds;
+    if(isNocturne(_mode))instant=_nights.seconds(_mode,mediaTime);
     ink::Frame inkFrame{};
     if(_mode==Mode::Inkwell){
         inkFrame=_ink.frame(now);
@@ -951,11 +967,34 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
         return [group itemWithTag:choiceTag(Choice::Scene,int(mode))];
     };
     if(_mode!=Mode::BlackHole || sceneItem(Mode::BlackHole).state!=NSControlStateValueOn) _testFailures++;
-    for(const auto &spec:catalog) {
+    for(auto mode:libraryOrder) {
+        const auto &spec=sceneSpec(mode);
         NSMenuItem *item=sceneItem(spec.mode);
-        if(spec.mode==Mode::Studio)[self playSavedAquarium:nil];
+        // The smoke run deliberately ignores saved settings. Exercise the
+        // empty-library guard before publishing its in-memory test tank.
+        if(spec.mode==Mode::Studio){
+            Mode previous=_mode;
+            [self playSavedAquarium:nil];
+            if(_mode!=previous || ![self publishStudioPlan:aquarium::recommended(7)])_testFailures++;
+        }
         else [self change:item];
-        if(_mode!=spec.mode || item.state!=NSControlStateValueOn || _speed!=1 || _brightness!=1) _testFailures++;
+        if(_mode!=spec.mode || item.state!=NSControlStateValueOn || _speed!=1 || _brightness!=1){
+            NSLog(@"Scene command failed: %s, active=%d",spec.id,int(_mode));
+            _testFailures++;
+        }
+        for(DesktopWindow *window in _windows)if(window.drawnMode!=spec.mode){
+            NSLog(@"Desktop did not draw %s",spec.id);
+            _testFailures++;
+        }
+        if(isNocturne(spec.mode)){
+            for(int i=0;i<3;i++){
+                NSMenuItem *play=[NSMenuItem new];play.tag=choiceTag(Choice::Moment,i);
+                [self change:play];
+                double clock=_clock.cursor(CACurrentMediaTime());
+                auto moment=nightMoments[nightIndex(spec.mode)][i];
+                if(!_paused || fabs(_nights.seconds(spec.mode,clock)-moment.time)>.0001)_testFailures++;
+            }
+        }
     }
     for(int chapter:{1,9,defaultDragon}){
         [self change:sceneItem(Mode::Dragons)];
@@ -975,7 +1014,7 @@ static aquarium::Plan restoredStudioPlan(NSString *saved,bool *published=nullptr
 }
 - (void)endTest {
     Canvas *view=(Canvas *)_windows.firstObject.contentView;
-    NSLog(@"Thirteen scenes, chapter selection, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
+    NSLog(@"Fourteen scenes, chapter selection, pause/resume and simulated display sleep/wake, total frames %lu, failures %d",
           (unsigned long)view.renderer.draws,_testFailures);
     if(_testFailures) exit(3);
     [self quit:nil];

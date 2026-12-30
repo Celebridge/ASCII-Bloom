@@ -102,6 +102,18 @@ private struct Catalog: Encodable {
             case "studio":
                 sceneName = "My Aquarium"
                 description = isChinese ? "在 ASCII Bloom 应用中布置鱼缸" : "Arrange your tank in the ASCII Bloom app"
+            case "rain":
+                sceneName = "Listening to Rain"
+                description = isChinese ? "伞沿滴水，猫走过雨巷" : "A cat takes shelter beneath a dripping umbrella"
+            case "train":
+                sceneName = "Night Train"
+                description = isChinese ? "远山、灯火与车窗倒影" : "Distant hills, lit windows and reflections in the glass"
+            case "whale":
+                sceneName = "Blue Passage"
+                description = isChinese ? "蓝鲸从深海靠近，又游入暗处" : "A blue whale rises into the light and slips away"
+            case "snow":
+                sceneName = "Silent Snow"
+                description = isChinese ? "雪压竹枝，庭院留痕" : "Bamboo bends under snow in a quiet courtyard"
             default:
                 sceneName = scene.capitalized
                 description = isChinese ? "固定字符网格 · 灰阶" : "Grayscale · Fixed ASCII grid"

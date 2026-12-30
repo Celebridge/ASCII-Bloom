@@ -42,6 +42,7 @@ public:
             case Mode::Sunrise: port.setRows(Density::paintingRows(level));break;
             case Mode::Amber: case Mode::Creek: case Mode::Garden: case Mode::Arowana: case Mode::Haoliang: case Mode::Studio:
             case Mode::Dragons: case Mode::Crane:
+            case Mode::Rain: case Mode::Train: case Mode::Whale: case Mode::Snow:
             case Mode::Inkwell: break; // dedicated compute pipeline
         }
     }

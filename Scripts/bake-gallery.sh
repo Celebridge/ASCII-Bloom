@@ -16,3 +16,4 @@ build/preview build/native/Garden.png 576 324 2.5 11
 build/preview build/native/Arowana.png 576 324 .4 12
 build/preview build/native/Haoliang.png 576 324 1.4 13
 build/preview build/native/Studio.png 576 324 2.3 14
+build/preview build/native/Train.png 576 324 0 16

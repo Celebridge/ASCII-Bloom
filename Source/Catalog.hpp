@@ -22,5 +22,22 @@ inline constexpr SceneSpec catalog[]={
     {Mode::Garden,"garden","青谷","Garden",0},
     {Mode::Arowana,"arowana","裸缸·龙鱼","Arowana",0},
     {Mode::Haoliang,"haoliang","濠梁·黑尾大勾","Haoliang",0},
-    {Mode::Studio,"studio","我的鱼缸","Studio",0}
+    {Mode::Studio,"studio","我的鱼缸","Studio",0},
+    {Mode::Rain,"rain","听雨","Rain",scenePeriod(Mode::Rain)},
+    {Mode::Train,"train","夜行列车","Train",scenePeriod(Mode::Train)},
+    {Mode::Whale,"whale","鲸游","Whale",scenePeriod(Mode::Whale)},
+    {Mode::Snow,"snow","雪落无声","Snow",scenePeriod(Mode::Snow)}
 };
+
+// Only offer finished works. Keep the full ID table above so an existing
+// macOS assignment, stored density or offline study keeps its meaning.
+inline constexpr Mode libraryOrder[]={
+    Mode::BlackHole, Mode::Kanagawa, Mode::Starry, Mode::Sunrise,
+    Mode::Inkwell, Mode::Dragons, Mode::Crane, Mode::Train,
+    Mode::Amber, Mode::Creek, Mode::Garden, Mode::Arowana, Mode::Haoliang, Mode::Studio
+};
+constexpr const SceneSpec& sceneSpec(Mode mode){return catalog[int(mode)-int(Mode::BlackHole)];}
+constexpr bool inLibrary(Mode mode){
+    for(auto available:libraryOrder)if(available==mode)return true;
+    return false;
+}

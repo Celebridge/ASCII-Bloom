@@ -4,6 +4,7 @@
 #include "Scene.hpp"
 #include "InkButterfly.hpp"
 #include "Paper.inc"
+#include "Nocturne.inc"
 #include "Aquarium.inc"
 
 struct Settings { float width, mode, brightness, spare; };
@@ -57,6 +58,8 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     PaperState *_paper;
     NSString *_paperRoot;
     int _paperLevel[2];
+    NocturneState _nocturne;
+    int _nightLevel[4];
     NSString *_inkRoot;
     NSData *_pool;
     id<MTLComputePipelineState> _poolCells, _surge;
@@ -159,6 +162,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
     _inkColumns=864;
     _paperRoot=[path stringByDeletingLastPathComponent];
     _paperLevel[0]=_paperLevel[1]=1;
+    for(int &level:_nightLevel)level=1;
     _dragonPanel=defaultDragon;
     _inkRoot=[path isEqual:@"Source/Ink.metal"]?@"Assets/Inkwell":[path stringByDeletingLastPathComponent];
     id<MTLFunction> kernel=[lib newFunctionWithName:@"poolCells"];
@@ -195,6 +199,10 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 #ifdef BLOOM_PAPER_TEST
 - (id<MTLTexture>)testCells { return [_paper testCells]; }
 #endif
+#ifdef BLOOM_NIGHT_TEST
+- (id<MTLTexture>)testNightCells { return _nocturne.cells; }
+- (id<MTLTexture>)testCabinMaterial { return _nocturne.cabin; }
+#endif
 - (void)setStudioPlan:(aquarium::Plan)plan {
     if(aquarium::valid(plan))_studioPlan=plan;
 }
@@ -204,6 +212,7 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
 - (void)setDensity:(NSInteger)index forMode:(Mode)mode {
     int level=std::clamp<int>(int(index),0,isAquarium(mode)?Density::aquariumLevels-1:Density::levels-1);
     if(isAquarium(mode))_aquaLevel[int(mode)-int(Mode::Amber)]=level;
+    else if(isNocturne(mode))_nightLevel[int(mode)-int(Mode::Rain)]=level;
     else if(isPaper(mode))_paperLevel[mode==Mode::Crane]=level;
     else if(mode==Mode::Inkwell)_inkColumns=576+144*level;
     else _scene.density(mode,level);
@@ -227,8 +236,10 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
         _aqua.reset();
         if(!_pointer.moved)_pointer={};
     }
-    if(isPaper(next) || isAquarium(next) || next==Mode::Inkwell)
+    if(isPaper(next) || isAquarium(next) || isNocturne(next) || next==Mode::Inkwell)
         for(int i=0;i<3;i++)_buffers[i]=nil;
+    if(isNocturne(_lastScene) && !isNocturne(next))_nocturne.cells=nil;
+    if(_lastScene==Mode::Train)_nocturne.cabin=nil;
     if(isPaper(_lastScene))[_paper discardTextures];
     _lastScene=next;
 }
@@ -236,6 +247,15 @@ static id<MTLTexture> makeAtlas(id<MTLDevice> device, id<MTLCommandQueue> queue)
             time:(float)time mode:(Mode)mode brightness:(float)brightness {
     if (!target || dispatch_semaphore_wait(_freeFrames,DISPATCH_TIME_NOW)) return NO;
     [self enterScene:mode];
+    if(isNocturne(mode)){
+        auto cmd=[_queue commandBuffer];
+        int level=_nightLevel[int(mode)-int(Mode::Rain)];
+        if(!cmd || !_nocturne.encode(cmd,target,_atlas,_paperRoot,mode,level,time,brightness,_atmosphere)){
+            dispatch_semaphore_signal(_freeFrames);
+            return NO;
+        }
+        return [self submit:cmd drawable:drawable];
+    }
     if(isAquarium(mode)){
         if(!_aqua)_aqua=std::make_unique<AquaState>();
         const int level=_aquaLevel[int(mode)-int(Mode::Amber)];

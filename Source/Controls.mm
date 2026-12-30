@@ -3,6 +3,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import <QuartzCore/QuartzCore.h>
 #include "Catalog.hpp"
+#include "NightMoments.h"
 #include <algorithm>
 
 namespace {
@@ -33,13 +34,6 @@ NSView *lineOn(NSView *parent) {
     v.layer.backgroundColor=shelfColor(1,1,1,.085).CGColor;
     [parent addSubview:v];return v;
 }
-NSString *titleForScene(Mode mode) {
-    const auto &spec=catalog[int(mode)-2];
-    NSArray *en=@[@"Orbit",@"The Great Wave",@"The Starry Night",@"Impression, Sunrise",
-        @"Mid-Autumn",@"Nine Dragons",@"Paper Crane",@"Amber",@"Shallow Stream",
-        @"Green Valley",@"Arowana",@"Haoliang",@"My Aquarium"];
-    return BloomText(mode==Mode::Haoliang?@"濠梁":@(spec.title),en[int(mode)-2]);
-}
 NSString *captionForScene(Mode mode) {
     switch(mode){
         case Mode::BlackHole:return BloomText(@"灰阶 · 吸积盘",@"Grayscale · Accretion disk");
@@ -55,6 +49,10 @@ NSString *captionForScene(Mode mode) {
         case Mode::Arowana:return BloomText(@"裸缸 · 独游",@"Bare tank · Solitary swimmer");
         case Mode::Haoliang:return BloomText(@"黑尾大勾 · 群游",@"Blackline tail tetras · Schooling");
         case Mode::Studio:return BloomText(@"自选组合",@"Custom stock");
+        case Mode::Rain:return BloomText(@"雨巷 · 伞下的猫",@"A visitor in the rain");
+        case Mode::Train:return BloomText(@"月夜河湾 · 靠窗座位",@"Moonlit river bend");
+        case Mode::Whale:return BloomText(@"深海 · 蓝鲸过境",@"A blue whale in open water");
+        case Mode::Snow:return BloomText(@"庭院 · 雪落竹梢",@"A courtyard under snow");
     }
     return @"";
 }
@@ -141,6 +139,7 @@ NSString *captionForScene(Mode mode) {
     BloomShelf *_navigation;
     NSArray<BloomEntry *> *_entries;
     NSTextField *_artLabel,*_waterLabel,*_title,*_byline,*_densityTitle,*_speedLabel,*_lightLabel,*_emptyAction;
+    NSSegmentedControl *_moments;
     NSButton *_pause,*_gear,*_system;
     NSPopover *_preferences;
     NSSwitch *_login;
@@ -211,10 +210,12 @@ NSString *captionForScene(Mode mode) {
     _artLabel=labelOn(_navigation,BloomText(@"作品",@"Artworks"),12,NSFontWeightSemibold,mist());
     _waterLabel=labelOn(_navigation,BloomText(@"水族馆",@"Aquariums"),12,NSFontWeightSemibold,mist());
     NSMutableArray *buttons=[NSMutableArray new];
-    for(const auto &spec:catalog){
+    for(auto mode:libraryOrder){
+        const auto &spec=sceneSpec(mode);
         BloomEntry *row=[[BloomEntry alloc] initWithFrame:NSZeroRect];
         NSArray *shelfTitles=@[@"Orbit",@"Great Wave",@"Starry Night",@"Sunrise",@"Mid-Autumn",@"Nine Dragons",@"Paper Crane",
-                               @"Amber",@"Stream",@"Green Valley",@"Arowana",@"Haoliang",@"My Aquarium"];
+                               @"Amber",@"Stream",@"Green Valley",@"Arowana",@"Haoliang",@"My Aquarium",
+                               @"Listening to Rain",@"Night Train",@"Blue Passage",@"Silent Snow"];
         row.title=BloomText(titleForScene(spec.mode),shelfTitles[int(spec.mode)-2]);
         row.target=self;row.action=@selector(openEntry:);
         row.bordered=NO;
@@ -324,6 +325,12 @@ NSString *captionForScene(Mode mode) {
     _pause=buttonOn(_home,@"",self,@selector(toggle:));
     _pause.imagePosition=NSImageLeft;
     _actions=[BloomShelf new];[_home addSubview:_actions];
+    _moments=[NSSegmentedControl segmentedControlWithLabels:@[@"",@"",@""]
+        trackingMode:NSSegmentSwitchTrackingMomentary target:self action:@selector(select:)];
+    _moments.segmentDistribution=NSSegmentDistributionFillEqually;
+    _moments.accessibilityLabel=BloomText(@"跳到片段",@"Jump to a moment");
+    _moments.tag=NSInteger(Choice::Moment);
+    [_actions addSubview:_moments];
     _print=buttonOn(_actions,@"",self,@selector(freeze:));
     _print.image=icon(@"viewfinder",13);_print.imagePosition=NSImageLeft;
     _print.toolTip=BloomText(@"定格在动画的原作帧",@"Pause at the original composition");
@@ -383,9 +390,9 @@ NSString *captionForScene(Mode mode) {
     _gear.frame=NSMakeRect(21,height-44,rail-36,30);
     _footerLine.frame=NSMakeRect(14,height-55,rail-28,1);
     _collection.frame=NSMakeRect(0,0,rail,height-56);
-    CGFloat row=std::clamp(floor((height-122)/13.),32.,49.);
+    CGFloat row=std::clamp(floor((height-122)/_entries.count),34.,49.);
     CGFloat listWidth=NSWidth(_collection.contentView.bounds);
-    CGFloat navHeight=std::max(height-56,13*row+66.);
+    CGFloat navHeight=std::max(height-56,_entries.count*row+66.);
     _navigation.frame=NSMakeRect(0,0,listWidth,navHeight);
     CGFloat gap=navHeight>height-56?17:10, y=8;
     _artLabel.frame=NSMakeRect(19,y,listWidth-40,17);
@@ -439,6 +446,8 @@ NSString *captionForScene(Mode mode) {
     BOOL tank=AquaOptions::interactive(_mode,_design.habitat);
     BOOL quick=AquaOptions::bit(_mode)!=0;
     _print.hidden=!print;
+    _moments.hidden=!isNocturne(_mode);
+    _moments.frame=NSMakeRect(0,3,std::min(span,390.),30);
     _inkButterfly.hidden=_mode!=Mode::Inkwell;
     _chapter.hidden=_mode!=Mode::Dragons;
     _swellSlider.hidden=_amplitude.hidden=_mode!=Mode::Kanagawa;
@@ -481,7 +490,7 @@ NSString *captionForScene(Mode mode) {
     self.title=@"ASCII Bloom";
     [self arrangeLibrary];
     [self recalculateKeyViewLoop];
-    [self makeFirstResponder:_entries[int(_mode)-2]];
+    [self makeFirstResponder:[_navigation viewWithTag:choiceTag(Choice::Scene,int(_mode))]];
 }
 - (BOOL)performKeyEquivalent:(NSEvent *)event {
     NSEventModifierFlags mask=event.modifierFlags&NSEventModifierFlagDeviceIndependentFlagsMask;
@@ -508,7 +517,7 @@ NSString *captionForScene(Mode mode) {
 }
 - (void)setDensity:(NSInteger)value forMode:(Mode)mode {
     [_renderer setDensity:value forMode:mode];
-    _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole||isPaper(mode)||isAquarium(mode))?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
+    _densityTitle.stringValue=(mode==Mode::Inkwell||mode==Mode::BlackHole||isPaper(mode)||isAquarium(mode)||isNocturne(mode))?BloomText(@"密度（列）",@"Density (cols)") : BloomText(@"字符密度",@"Density");
     _density.accessibilityLabel=_densityTitle.stringValue;
     NSArray *labels=densityLabels(mode);
     if(_density.segmentCount!=NSInteger(labels.count)){
@@ -551,7 +560,7 @@ NSString *captionForScene(Mode mode) {
 - (void)setStudioPlan:(aquarium::Plan)plan {
     _design=plan;
     _renderer.studioPlan=plan;
-    BloomEntry *editor=_entries.lastObject;
+    BloomEntry *editor=(BloomEntry *)[_navigation viewWithTag:choiceTag(Choice::Scene,int(Mode::Studio))];
     int id=plan.habitat;
     if(!aquarium::valid(plan))return;
     NSString *key=[NSString stringWithFormat:@"tank-%d",id];
@@ -598,6 +607,10 @@ NSString *captionForScene(Mode mode) {
     if(_mode!=mode){_localTap={};[self stopGuiding];}
     _mode=mode;_paused=paused;
     _title.stringValue=titleForScene(mode);
+    if(isNocturne(mode))for(int i=0;i<3;i++){
+        const auto &cue=nightMoments[nightIndex(mode)][i];
+        [_moments setLabel:BloomText(@(cue.zh),@(cue.en)) forSegment:i];
+    }
     if(mode==Mode::Studio){
         const auto& home=aquarium::habitat(_design.habitat);
         NSString *name=BloomText(@(home.zh),@(home.en));

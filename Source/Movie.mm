@@ -1,26 +1,27 @@
 // Offline H.264 export from exactly the same renderer used by the display.
 // Only the scene is rendered. No screen, desktop, microphone or UI capture.
 #import "Renderer.h"
+#include "Catalog.hpp"
 #import <AVFoundation/AVFoundation.h>
 #import <QuartzCore/QuartzCore.h>
 
 // Short, silent gallery. Each shot is sampled directly from a wallpaper;
 // the app and extension never load videos or these editing instructions.
-struct AquariumShot {
+struct GalleryShot {
     Mode scene;
     int seconds;
     double start;
     int variety=0;
     bool detail=false,display=false;
 };
-static constexpr AquariumShot reel[]={
+static constexpr GalleryShot reel[]={
     {Mode::Haoliang,7,.1}, {Mode::Amber,7,0.,0,false,true},
     {Mode::Amber,4,1.2,0,true}, {Mode::Creek,7,0.,0,false,true},
     {Mode::Garden,7,.1}, {Mode::Garden,3,1.6,0,true},
     {Mode::Arowana,5,.05,0}, {Mode::Arowana,5,9.2,1}, {Mode::Arowana,6,19.4,2}
 };
 
-static constexpr AquariumShot tour[]={
+static constexpr GalleryShot tour[]={
     // 75 seconds, all 17 settings. Stay at Spring Grove for a second
     // shot so the single fish and the community share one landscape.
     {Mode::Studio,7,16.5,20},{Mode::Studio,4,7.2,21},{Mode::Studio,4,.5,7},
@@ -72,7 +73,7 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
     bool discOnly=mode==Mode::BlackHole && getenv("BLOOM_DISC_ONLY");
     double end=mode==Mode::BlackHole?(discOnly?orbitSeconds:lensDemo?40.:lens::duration):wavePeriod;
     int cut=240, count=mode==Mode::BlackHole?int(end*24):388;
-    if(isPaper(mode)){end=scenePeriod(mode);count=int(end*24);}
+    if(isPaper(mode)||isNocturne(mode)){end=scenePeriod(mode);count=int(end*24);}
     if(mode==Mode::Inkwell){end=getenv("BLOOM_STAGES")?12.:88.;count=int(end*24);}
     const bool showStudio=mode==Mode::Studio && getenv("BLOOM_STUDIO_REEL");
     const bool gallery=showStudio || (isAquarium(mode) && getenv("BLOOM_AQUARIUM_REEL"));
@@ -99,7 +100,7 @@ static int writeMovie(NSURL *url,int w,int h,Mode mode) {
         renderer.aquariumCue=cue;
     }
     for(int i=0;i<count;i++) @autoreleasepool {
-        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell||isPaper(mode)||isAquarium(mode))?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
+        double stamp=(mode==Mode::BlackHole||mode==Mode::Inkwell||isPaper(mode)||isAquarium(mode)||isNocturne(mode))?i/24.:i<cut?waveKeySecond*i/cut:waveKeySecond+(wavePeriod-waveKeySecond)*(i-cut)/(count-cut);
         double until=CACurrentMediaTime()+10;
         while(!input.readyForMoreMediaData){
             if(writer.status==AVAssetWriterStatusFailed || CACurrentMediaTime()>until){ NSLog(@"%@",writer.error);return 7;}
@@ -162,7 +163,7 @@ int main(int argc,char **argv) {
     @autoreleasepool {
         if(argc!=4 && argc!=5)return 2;
         Mode mode=argc==5 ? Mode(atoi(argv[4])) : Mode::Kanagawa;
-        if(!isPainting(mode) && !isAquarium(mode) && mode!=Mode::BlackHole)return 2;
+        if(!inLibrary(mode))return 2;
         int w=atoi(argv[2]),h=atoi(argv[3]);
         if(w<64 || h<64 || w>4096 || h>4096 || w%2 || h%2)return 2;
         return writeMovie([NSURL fileURLWithPath:@(argv[1])],w,h,mode);

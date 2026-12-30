@@ -6,7 +6,12 @@
 #include <cstring>
 #include <cstdio>
 int main(){
-    static_assert(std::size(catalog)==13);
+    static_assert(std::size(catalog)==17);
+    static_assert(std::size(libraryOrder)==14);
+    for(auto spec:catalog){
+        assert(sceneSpec(spec.mode).mode==spec.mode);
+        assert(inLibrary(spec.mode)==(!isNocturne(spec.mode)||spec.mode==Mode::Train));
+    }
     for(auto item:catalog)assert(item.period==scenePeriod(item.mode));
     for(unsigned bits=0;bits<1024;bits++){
         Density legacy{bits};
@@ -14,7 +19,18 @@ int main(){
         legacy.set(Mode::Dragons,3);legacy.set(Mode::Crane,0);
         assert((legacy.bits&1023)==bits);
     }
-    for(int i:{-1,0,1,15,100})assert(restoredMode(i)==Mode::BlackHole);
+    for(int i:{-1,0,1,19,100})assert(restoredMode(i)==Mode::BlackHole);
+    for(unsigned bits:{0u,0x80000000u,0xfc000000u,0x01234567u,0xffffffffu}){
+        Density d{bits};
+        for(auto spec:catalog)if(isNocturne(spec.mode)){
+            assert(d.get(spec.mode)==1);
+            d.set(spec.mode,3);
+        }
+        assert(unsigned(d.bits)==bits);
+        auto high=d.bits>>32;
+        for(auto spec:catalog)if(!isNocturne(spec.mode))d.set(spec.mode,0);
+        assert((d.bits>>32)==high && high==0xaa);
+    }
     for(unsigned bits=0;bits<(1u<<14);bits++){
         Density legacy{bits};
         for(auto mode:{Mode::Amber,Mode::Creek,Mode::Garden,Mode::Arowana,Mode::Haoliang,Mode::Studio}){
